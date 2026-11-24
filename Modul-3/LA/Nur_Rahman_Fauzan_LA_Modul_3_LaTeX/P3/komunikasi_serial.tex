@@ -1,0 +1,373 @@
+\emergencystretch=3em
+% ---------- makro bantu untuk gambar ----------
+\newcommand{\fotosatu}[4]{% lebar, berkas, keterangan, label
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=#1\linewidth]{img/#2}
+    \caption{#3}\label{#4}
+  \end{figure}}
+\newcommand{\fotodua}[5]{% berkas1, berkas2, keterangan, label, (kosong)
+  \begin{figure}[H]
+    \centering
+    \begin{minipage}[t]{0.48\linewidth}\centering
+      \includegraphics[width=\linewidth]{img/#1}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.48\linewidth}\centering
+      \includegraphics[width=\linewidth]{img/#2}
+    \end{minipage}
+    \caption{#3}\label{#4}
+  \end{figure}}
+\newcommand{\figwokwi}{%
+  \IfFileExists{img/wokwi_sim.png}%
+  {\includegraphics[width=0.95\linewidth]{img/wokwi_sim.png}}%
+  {\fbox{\parbox{0.9\linewidth}{\centering\vspace{3cm}\textbf{Tangkapan layar simulasi}\\[2pt]
+  (letakkan berkas pada \texttt{img/wokwi\_sim.png})\vspace{3cm}}}}}
+
+\section{Langkah-Langkah Percobaan}
+Seluruh percobaan menggunakan papan modul praktikum dengan ESP32 DevKit (\texttt{board = esp32dev}), diprogram dari VS Code dengan ekstensi PlatformIO (framework Arduino) dan dipantau lewat Serial Monitor pada 115200 baud. Berkas \texttt{platformio.ini} mengikuti modul:
+\begin{itemize}[itemsep=1pt]
+  \item Semua percobaan: \texttt{platform = espressif32}, \texttt{board = esp32dev}, \texttt{framework = arduino}, \texttt{monitor\_speed = 115200}
+  \item Percobaan 2: \texttt{lib\_deps = olikraus/U8g2@\^{}2.35.0}
+  \item Percobaan 5: \texttt{lib\_deps = arduino-libraries/Ethernet@\^{}2.0.2}
+\end{itemize}
+Hanya berkas Percobaan 2 yang terdokumentasi (Gambar~\ref{fig:ini}); berkas percobaan lain tidak difoto. Versi platform tidak dikunci pada versi tertentu. Kode setiap percobaan disalin dari modul tanpa perubahan.
+
+\fotosatu{0.85}{p2_ini.png}{Isi \texttt{platformio.ini} pada Percobaan 2.}{fig:ini}
+
+Prosedur umum pada tiap percobaan: (1) merakit komponen sesuai tabel pin, (2) menyalin kode ke \texttt{src/main.cpp}, (3) menjalankan \emph{Build} dan \emph{Upload}, (4) membuka Serial Monitor, lalu (5) menguji dan mengamati keluaran. Percobaan 3 dan 4 memakai rangkaian yang sama persis.
+
+\subsection{Percobaan 1 -- Komunikasi UART Antar ESP32}
+Percobaan ini dilakukan bersama kelompok di sebelah (Kelompok 26). Kelompok kami berperan sebagai \emph{Receiver}, sedangkan kelompok sebelah sebagai \emph{Transmitter}. Kedua board memakai UART2 (\texttt{HardwareSerial UART(2)}) pada 115200 baud, format 8N1, dengan pin RX = GPIO 16 dan TX = GPIO 17.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|c|X|}
+\hline
+\textbf{Dari} & \textbf{Pin} & \textbf{Ke}\\\hline
+Transmitter TX2 & GPIO 17 & RX2 (GPIO 16) pada Receiver\\\hline
+Transmitter RX2 & GPIO 16 & TX2 (GPIO 17) pada Receiver\\\hline
+GND Transmitter & GND & GND Receiver\\\hline
+\end{tabularx}
+\caption{Pemetaan pin Percobaan 1 (TX dan RX disilang, GND disatukan).}
+\end{table}
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Menentukan peran: kelompok kami sebagai Receiver, kelompok sebelah sebagai Transmitter.
+  \item Menyambung TX2 ke RX2 secara menyilang dan menyatukan GND kedua papan dengan tiga kabel jumper (Gambar~\ref{fig:p1rangk}). Kedua board tetap terhubung ke laptop masing-masing melalui USB untuk daya dan Serial Monitor.
+  \item Mengunggah kode sesuai peran. Foto \emph{build} dan \emph{upload} yang tersedia (Gambar~\ref{fig:p1bu}) menampilkan kode Transmitter, bukan Receiver, sehingga board kami kemudian diunggah ulang dengan kode Receiver. Unggahan kedua ini tidak terdokumentasi.
+  \item Membuka Serial Monitor 115200 baud pada Receiver dan mengamati pesan yang diterima (Gambar~\ref{fig:p1rx}).
+\end{enumerate}
+Modul meminta percobaan diulang dengan peran bertukar. Pengulangan ini tidak terdokumentasi (tidak ada foto maupun tangkapan Serial Monitor), sehingga arah sebaliknya (Transmitter dari board kami, Receiver di kelompok sebelah) tidak dapat ditunjukkan sebagai hasil.
+
+\fotodua{p1_wiring_a.jpg}{p1_wiring_b.jpg}{Percobaan 1: rangkaian UART antara dua papan modul saat kabel disambung (kiri) dan saat kedua board sudah menyala (kanan).}{fig:p1rangk}{}
+
+\fotodua{p1_build.jpg}{p1_upload.jpg}{Percobaan 1: \emph{build} (6,80 detik) dan \emph{upload} (13,27 detik; 264528 byte) pertama yang terdokumentasi. Kode pada layar adalah kode Transmitter.}{fig:p1bu}{}
+
+\subsection{Percobaan 2 -- Interfacing Multi-Device I2C: OLED dan MPU6500}
+Komponen: modul OLED I2C 128$\times$64 dan modul IMU MPU6500, keduanya pada bus I2C yang sama.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|c|X|}
+\hline
+\textbf{Komponen} & \textbf{Pin ESP32} & \textbf{Keterangan}\\\hline
+OLED SDA & GPIO 21 & Bus I2C bersama\\\hline
+OLED SCK (SCL) & GPIO 22 & Bus I2C bersama\\\hline
+OLED VCC / GND & 3.3 V / GND & Alamat I2C 0x3C\\\hline
+MPU6500 SDA & GPIO 21 & Pin yang sama dengan OLED\\\hline
+MPU6500 SCL & GPIO 22 & Pin yang sama dengan OLED\\\hline
+MPU6500 AD0 & GND & Mengunci alamat I2C pada 0x68\\\hline
+MPU6500 CS/NCS & 3.3 V & Ditarik tetap (bukan di-toggle) agar sensor berada pada mode I2C\\\hline
+MPU6500 VCC / GND & 3.3 V / GND & Sensor hanya toleran 3.3 V\\\hline
+\end{tabularx}
+\caption{Pemetaan pin Percobaan 2.}
+\end{table}
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Merakit OLED dan MPU6500 pada jalur SDA (GPIO 21) dan SCL (GPIO 22) yang sama, dengan CS/NCS ke 3.3 V dan AD0 ke GND (Gambar~\ref{fig:p2rangk}).
+  \item Menyalin kode OLED dan MPU6500 dari modul ke \texttt{src/main.cpp}, lalu menjalankan \emph{Build} dan \emph{Upload} (Gambar~\ref{fig:p2bu}).
+  \item Membuka Serial Monitor 115200 baud, kemudian menggerakkan dan memiringkan sensor sambil mengamati nilai AX, AY, AZ, GX, GY, GZ pada Serial Monitor dan layar OLED. Sensor memang sempat digerakkan, tetapi dokumentasi gerakan pada percobaan ini tidak ada, sehingga hasil yang dilaporkan hanya kondisi diam.
+\end{enumerate}
+Kode memilih jenis chip OLED lewat \texttt{\#define} (\texttt{OLED\_SSD1306} atau \texttt{OLED\_SH1106}). Jenis chip modul OLED yang dipakai tidak diketahui, dan pilihan bawaan modul (\texttt{OLED\_SSD1306}) dipakai tanpa verifikasi.
+
+\fotosatu{0.62}{p2_wiring.jpg}{Percobaan 2: rangkaian OLED dan MPU6500 pada papan modul.}{fig:p2rangk}
+
+\fotodua{p2_build.jpg}{p2_upload.jpg}{Percobaan 2: \emph{build} (75,58 detik) dan \emph{upload} (12,33 detik; 295488 byte).}{fig:p2bu}{}
+
+\subsection{Percobaan 3 -- Interfacing SPI: IMU MPU6500}
+Komponen: modul MPU6500 yang sama dengan Percobaan 2. Pin CS/NCS kini dihubungkan ke GPIO 5 sebagai \emph{chip select}, sehingga sensor bekerja pada mode SPI.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|c|X|}
+\hline
+\textbf{Pin MPU6500} & \textbf{Pin ESP32} & \textbf{Keterangan}\\\hline
+CS/NCS & GPIO 5 & \emph{Chip select} SPI\\\hline
+SDA (MOSI) & GPIO 23 & Data dari ESP32 ke sensor\\\hline
+AD0 (MISO) & GPIO 19 & Data dari sensor ke ESP32\\\hline
+SCL (SCK) & GPIO 18 & Clock SPI\\\hline
+VCC / GND & 3.3 V / GND & Suplai sensor\\\hline
+\end{tabularx}
+\caption{Pemetaan pin Percobaan 3 (juga dipakai pada Percobaan 4).}
+\end{table}
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Menata ulang kabel MPU6500 ke jalur SPI sesuai tabel (Gambar~\ref{fig:p3rangk}).
+  \item Menyalin kode pembacaan register via SPI ke \texttt{src/main.cpp}, lalu \emph{Build} (Gambar~\ref{fig:p3build}) dan \emph{Upload}. Foto \emph{upload} tidak tersedia.
+  \item Membuka Serial Monitor 115200 baud, menggerakkan sensor, dan mengamati nilai akselerometer dan giroskop (Gambar~\ref{fig:p3diam} dan \ref{fig:p3gerak}).
+\end{enumerate}
+Modul juga meminta pembukaan Serial Plotter untuk melihat grafik IMU. Langkah ini tidak terdokumentasi, sehingga tidak ada hasil plotter yang dilaporkan.
+
+\fotosatu{0.55}{p3_wiring.jpg}{Percobaan 3: rangkaian MPU6500 melalui SPI pada papan modul.}{fig:p3rangk}
+
+\fotosatu{0.62}{p3_build.jpg}{Percobaan 3: hasil \emph{build} (8,80 detik).}{fig:p3build}
+
+\subsection{Percobaan 4 -- DMA: Pembacaan IMU MPU6500 via SPI dengan DMA}
+Rangkaian sama persis dengan Percobaan 3 (CS = GPIO 5, MOSI = GPIO 23, MISO = GPIO 19, SCK = GPIO 18) tanpa mengubah posisi kabel.
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Mempertahankan rangkaian Percobaan 3 (Gambar~\ref{fig:p4rangk}).
+  \item Menyalin kode pembacaan \emph{burst} SPI + DMA (driver \texttt{spi\_master} ESP-IDF) ke \texttt{src/main.cpp}, lalu \emph{Build} dan \emph{Upload} (Gambar~\ref{fig:p4bu}).
+  \item Membuka Serial Monitor 115200 baud dan mengamati nilai akselerometer dan giroskop pada kondisi diam dan saat digerakkan (Gambar~\ref{fig:p4diam} dan \ref{fig:p4gerak}).
+\end{enumerate}
+
+\fotosatu{0.62}{p4_wiring.jpg}{Percobaan 4: rangkaian MPU6500 (tidak diubah dari Percobaan 3).}{fig:p4rangk}
+
+\fotodua{p4_build.jpg}{p4_upload.jpg}{Percobaan 4: \emph{build} (7,56 detik) dan \emph{upload} (11,20 detik; 281840 byte; terkompresi 158156 byte).}{fig:p4bu}{}
+
+\subsection{Percobaan 5 -- Komunikasi Ethernet via SPI (W5500)}
+Komponen: modul W5500 dan kabel LAN RJ45 dari modul ke port Ethernet laptop.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|c|X|}
+\hline
+\textbf{W5500} & \textbf{Pin ESP32} & \textbf{Keterangan}\\\hline
+SCK & GPIO 18 & Clock SPI\\\hline
+MI (MISO) & GPIO 19 & Data dari W5500 ke ESP32\\\hline
+MO (MOSI) & GPIO 23 & Data dari ESP32 ke W5500\\\hline
+CS/SS & GPIO 5 & \emph{Chip select}\\\hline
+RST & 3.3 V & Ditarik ke 3.3 V agar modul aktif\\\hline
+VCC / GND & 3.3 V / GND & Suplai modul\\\hline
+\end{tabularx}
+\caption{Pemetaan pin Percobaan 5.}
+\end{table}
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Merakit W5500 ke ESP32 sesuai tabel, lalu menyiapkan kabel RJ45 antara W5500 dan port Ethernet laptop (Gambar~\ref{fig:p5rangk}).
+  \item Mengatur IP Ethernet laptop secara manual menjadi 192.168.1.10 dengan \emph{subnet mask} 255.255.255.0 (Gambar~\ref{fig:p5ip}), satu jaringan dengan IP ESP32 pada kode (192.168.1.177).
+  \item Menyalin kode W5500 ke \texttt{src/main.cpp}, lalu \emph{Build} dan \emph{Upload} (Gambar~\ref{fig:p5bu}).
+  \item Membuka Serial Monitor dan memeriksa pesan \emph{``ESP32 + W5500 siap. IP: 192.168.1.177''} (Gambar~\ref{fig:p5serial}).
+  \item Menjalankan \texttt{ping 192.168.1.177} pada Command Prompt dan mengamati hasilnya (Gambar~\ref{fig:p5ping}).
+\end{enumerate}
+
+\fotosatu{0.62}{p5_wiring.jpg}{Percobaan 5: rangkaian W5500 pada papan modul. Pada foto ini ujung RJ45 yang satunya terlihat tergeletak di meja dan belum tertancap ke laptop.}{fig:p5rangk}
+
+\fotodua{p5_build.jpg}{p5_upload.jpg}{Percobaan 5: \emph{build} (35,76 detik) dan \emph{upload} (10,05 detik; 276960 byte).}{fig:p5bu}{}
+
+\fotosatu{0.6}{p5_ip.png}{Pengaturan Ethernet Windows pada laptop: IP manual 192.168.1.10, \emph{mask} 255.255.255.0. Status adaptor pada tangkapan layar ini \emph{Not connected}; urutan waktunya terhadap ketiga percobaan ping pada Gambar~\ref{fig:p5ping} tidak tercatat.}{fig:p5ip}
+
+\section{Analisis Hasil Percobaan}
+
+\subsection{Percobaan 1 -- Komunikasi UART Antar ESP32}
+\fotosatu{0.8}{p1_receiver.jpg}{Keluaran Serial Monitor Receiver pada Percobaan 1.}{fig:p1rx}
+
+\fotodua{p1_kel26_foto.jpg}{p1_kel26_tx.jpg}{Pembanding dari Kelompok 26 (bukan data kelompok kami): rangkaian dari dokumentasi mereka (kiri) dan keluaran Serial Monitor Transmitter mereka (kanan). Nama pengguna Windows pada tangkapan layar ditutup.}{fig:p1kel}{}
+
+\textbf{Prinsip UART.} UART bersifat asinkron: tidak ada jalur \emph{clock}, sehingga pengirim dan penerima harus memakai \emph{baud rate} dan format frame yang sama, di sini 115200 baud dan 8N1. Satu byte dikirim sebagai satu frame 10 bit (1 \emph{start}, 8 data, 1 \emph{stop}), sehingga satu bit berdurasi $1/115200 \approx 8{,}68\ \mu$s dan satu byte 86,8 $\mu$s. Pin TX adalah keluaran dan RX adalah masukan, sehingga TX satu board harus disambung ke RX board lain (silang); bila TX disambung ke TX, tidak ada yang mendengarkan dan dua keluaran saling berbenturan. GND harus disatukan sebagai acuan tegangan. Kedua ESP32 sama-sama berlogika 3.3 V, sehingga tidak diperlukan penggeser level.
+
+\textbf{Hasil.} Pada Gambar~\ref{fig:p1rx}, Receiver mencetak \emph{``ESP32 Receiver''} lalu baris \emph{``Data diterima: Data dari transmitter: $N$''} dengan $N$ = 2 sampai 9 secara berurutan tanpa lompatan pada delapan baris yang terlihat. Hitungan 1 tidak tampak; kemungkinan pesan itu terkirim sebelum Receiver siap, tetapi ini dugaan dan tidak diverifikasi. Nilai $N$ naik satu per baris sesuai \texttt{counter++} pada Transmitter. Jeda 1 detik antar pesan (\texttt{delay(1000)}) tidak dapat diukur dari foto karena log Serial Monitor tidak berstempel waktu. Modul pada langkah 4 menyebut pesan \emph{``Hello ESP32!''}, sedangkan kode yang diberikan mengirim \emph{``Data dari transmitter: $N$''}; keluaran yang teramati mengikuti kode.
+
+\textbf{Beban kanal.} Satu pesan dengan counter satu digit panjangnya 26 byte (23 karakter teks, 1 digit, dan \texttt{\textbackslash r\textbackslash n} dari \texttt{println}), yaitu 260 bit atau sekitar 2,26 ms pada 115200 baud. Dengan satu pesan per detik, kanal hanya terpakai sekitar 0,23\%. Angka ini hasil perhitungan, bukan pengukuran. Karena \texttt{println} mengirim \texttt{\textbackslash r\textbackslash n} sedangkan \texttt{readStringUntil('\textbackslash n')} hanya membuang \texttt{\textbackslash n}, karakter \texttt{\textbackslash r} ikut masuk ke \emph{string} yang diterima, tetapi tidak terlihat pada terminal.
+
+\textbf{Arah data.} Pada kode modul, Transmitter hanya menulis ke UART2 dan Receiver hanya membaca darinya. Karena itu hanya jalur TX Transmitter ke RX Receiver yang benar-benar membawa data; jalur sebaliknya terpasang sebagai persiapan pertukaran peran. Karena penyilangan bersifat simetris, pertukaran peran seharusnya hanya membutuhkan unggah ulang kode tanpa mengubah kabel. Hal ini tidak dapat dibuktikan di sini karena hasil pertukaran peran tidak terdokumentasi.
+
+\textbf{Pembanding Kelompok 26.} Gambar~\ref{fig:p1kel} (kanan) menampilkan Transmitter Kelompok 26 yang mencetak \emph{``Data terkirim: 9''} sampai \emph{``17''}, dengan jam sistem 18:23, sama dengan menit pengambilan foto rangkaian kami menurut metadata foto (Gambar~\ref{fig:p1rangk}, kanan). Cuplikan ini milik kelompok tersebut dan tidak diambil bersamaan dengan Gambar~\ref{fig:p1rx}, sehingga hitungan di kedua sisi tidak dapat dicocokkan baris demi baris. Keduanya hanya menunjukkan bahwa counter berjalan berurutan pada sisi pengirim maupun penerima.
+
+\subsection{Percobaan 2 -- Interfacing Multi-Device I2C: OLED dan MPU6500}
+\fotosatu{0.8}{p2_serial_diam.jpg}{Keluaran Serial Monitor Percobaan 2 pada kondisi sensor diam.}{fig:p2diam}
+
+\fotosatu{0.7}{p2_serial_error.jpg}{Keluaran Serial Monitor Percobaan 2 yang berakhir dengan pesan galat I2C.}{fig:p2err}
+
+\textbf{Prinsip dan pembeda perangkat.} I2C memakai dua jalur, SDA (data) dan SCL (\emph{clock}), yang dipakai bersama oleh semua perangkat. Master memulai setiap transaksi dengan kondisi \emph{start} dan alamat 7 bit; hanya perangkat dengan alamat yang cocok yang membalas dengan \emph{ACK}, sedangkan perangkat lain mengabaikan transaksi itu. Pada percobaan ini OLED beralamat 0x3C dan MPU6500 beralamat 0x68 (AD0 ke GND; bila AD0 ke 3.3 V menjadi 0x69). Kode memanggil \texttt{Wire.begin(21, 22)} dan \texttt{Wire.setClock(100000)}, serta \texttt{oled.setI2CAddress(OLED\_ADDR * 2)} karena U8g2 menerima alamat dalam bentuk 8 bit (alamat 7 bit digeser satu bit ke kiri; 0x3C menjadi 0x78). Sensor memberi data pada alamat 0x68, yang berarti AD0 berada pada level rendah dan CS/NCS pada level tinggi sehingga mode I2C aktif. Ini kesimpulan tidak langsung dari keberhasilan pembacaan, bukan hasil pengecekan terpisah.
+
+\textbf{Konfigurasi dan konversi.} Register \texttt{0x6B} diisi 0 untuk membangunkan sensor dari mode tidur, \texttt{0x1B} diisi 0 untuk rentang giroskop $\pm$250 $^\circ$/detik (sensitivitas 131 hitungan per $^\circ$/detik), dan \texttt{0x1C} diisi 0 untuk rentang akselerometer $\pm$2 g (16384 hitungan per g). Pembacaan \emph{burst} 14 byte dari register \texttt{0x3B} berisi akselerometer (6 byte), suhu (2 byte, tidak dipakai), dan giroskop (6 byte). Nilai mentah 16 bit dibagi sensitivitas tersebut. Resolusi sensor (1/131 $^\circ$/detik dan 1/16384 g) jauh lebih halus daripada yang tercetak, karena \texttt{Serial.printf} pada Percobaan 2 mencetak dua desimal untuk akselerometer dan satu desimal untuk giroskop.
+
+\textbf{Hasil kondisi diam.} Pada Gambar~\ref{fig:p2diam} dan \ref{fig:p2err}, akselerometer terbaca AX $-0{,}02$ sampai $-0{,}03$ g, AY $+0{,}01$ sampai $+0{,}02$ g, dan AZ $+0{,}99$ sampai $+1{,}00$ g. Besar vektor percepatannya sekitar 1,00 g, sesuai gravitasi bumi dengan sumbu Z hampir tegak lurus permukaan. Giroskop terbaca GX $-3{,}0$ sampai $-3{,}2$, GY $+1{,}4$ sampai $+1{,}6$, dan GZ $-2{,}5$ sampai $-2{,}6$ $^\circ$/detik. Untuk sensor yang diam seharusnya nilainya mendekati nol, sehingga angka ini adalah \emph{zero-rate offset} (bias) giroskop, setara kira-kira $-406$, $+197$, dan $-328$ hitungan mentah. Tanpa kalibrasi, mengintegrasikan GZ $=-2{,}5\ ^\circ$/detik menghasilkan pergeseran sudut sekitar 150$^\circ$ per menit. Offset yang sama muncul lagi pada Percobaan 3 dan 4 (Tabel~\ref{tab:diam}), padahal antarmukanya berbeda, sedangkan sensor milik Kelompok 26 yang menjalankan kode I2C modul yang sama menunjukkan offset lain (Gambar~\ref{fig:p2kel}). Dengan demikian offset ini lebih mungkin melekat pada unit sensor daripada berasal dari bus atau kode. Kesimpulan ini mengandaikan modul kedua kelompok sejenis dan tidak diverifikasi lebih jauh.
+
+\textbf{Baris giroskop mendekati nol.} Pada Gambar~\ref{fig:p2diam} terdapat dua baris berurutan, dan pada Gambar~\ref{fig:p2err} satu baris, dengan ketiga sumbu giroskop terbaca mendekati nol ($\pm0{,}0$ $^\circ$/detik) sementara akselerometer tetap normal (AZ $\approx$ 1,00 g). Kode menolak pembacaan yang jumlah byte-nya kurang dari 14, sehingga baris-baris ini berasal dari pembacaan penuh. Apakah penyebabnya gangguan sesaat pada bus atau perilaku sensor tidak dapat dibedakan dari dokumentasi yang ada.
+
+\textbf{Galat I2C.} Baris terakhir pada Gambar~\ref{fig:p2err} adalah log ESP32 \texttt{[10073]\allowbreak[E]\allowbreak[Wire.cpp:499] requestFrom(): i2cWriteReadNonStop returned Error -1}, disusul pesan kode \emph{``Error membaca data I2C!''}. Angka 10073 adalah waktu dalam milidetik sejak boot, jadi bus sempat bekerja normal sekitar 10 detik, termasuk inisialisasi sensor dan pembacaan berulang di atasnya, sebelum satu pembacaan gagal. Program tidak berhenti karena kode hanya menunggu 200 ms lalu mengulang \texttt{loop()}. Foto berakhir pada kejadian itu, sehingga apakah galat berulang tidak diketahui, begitu juga hubungan waktunya dengan saat sensor digerakkan. Kegagalan sesaat seperti ini lebih mudah dijelaskan oleh kontak fisik yang kurang rapat pada jalur SDA atau SCL, yaitu dugaan kami di lapangan (``kabel kurang masuk''), daripada oleh kesalahan kode, karena pembacaan dengan kode yang sama berhasil sebelumnya. Dugaan ini tidak diuji dengan memasang ulang kabel.
+
+\textbf{Derau pada layar OLED.} Pada keempat foto di Gambar~\ref{fig:p2oleda} dan \ref{fig:p2oledb}, layar menampilkan judul \emph{``MPU6500 MONITOR''} dan nilai sensor, tetapi disertai piksel acak, garis, dan blok yang tidak ada pada kode. Teks tampak terbalik pada foto karena modul OLED kami terpasang dengan orientasi terputar 180$^\circ$ dibanding modul Kelompok 26 (Gambar~\ref{fig:p2kel}); letak judul terhadap pin header modul sama pada kedua foto, jadi ini bukan kesalahan rotasi pada kode (\texttt{U8G2\_R0}). Ada tiga dugaan penyebab derau, dan tidak satu pun diuji:
+\begin{enumerate}[itemsep=1pt]
+  \item Kontak SDA/SCL yang kurang rapat. Dugaan ini sejalan dengan galat $-1$ pada bus yang sama, tetapi galat tersebut bukan bukti.
+  \item Ketidaksesuaian pemilihan chip. Modul menyuruh memilih \texttt{OLED\_SSD1306} atau \texttt{OLED\_SH1106} sesuai chip, dan kami memakai pilihan bawaan tanpa memeriksa jenis chip. SH1106 memiliki memori tampilan 132 kolom, sehingga bila dikendalikan sebagai SSD1306 gambar dapat bergeser dan tepi layar menampilkan piksel sisa. Kelompok 26 memakai pilihan yang sama dengan pin yang sama dan layarnya bersih, yang melemahkan dugaan ini bila kedua kelompok memakai modul yang sejenis (tidak diverifikasi).
+  \item Kecepatan bus dan panjang kabel. Kode mengatur 100 kHz, tetapi U8g2 dapat mengubah \emph{clock} bus menjadi 400 kHz saat mengirim ke OLED. Kabel jumper yang panjang pada papan modul membuat sinyal pada kecepatan itu kurang bersih.
+\end{enumerate}
+Pengujian yang dapat membedakan ketiganya adalah memasang ulang atau mengganti kabel SDA/SCL, mengganti pilihan chip ke \texttt{OLED\_SH1106}, dan memanggil \texttt{oled.setBusClock(100000)}. Pengujian ini tidak dilakukan karena praktikum tidak boleh diulang di luar jadwal. Karena kecepatan bus bisa berubah, waktu transaksi I2C tidak dihitung pada laporan ini.
+
+\fotodua{p2_oled_a.jpg}{p2_oled_b.jpg}{Layar OLED Percobaan 2 (kelompok kami): tampilan dengan derau, bagian 1.}{fig:p2oleda}{}
+
+\fotodua{p2_oled_c.jpg}{p2_oled_d.jpg}{Layar OLED Percobaan 2 (kelompok kami): tampilan dengan derau, bagian 2.}{fig:p2oledb}{}
+
+\fotodua{p2_kel26_oled.jpg}{p2_kel26_serial.png}{Pembanding dari Kelompok 26 (bukan data kelompok kami): layar OLED yang bersih (kiri) dan Serial Monitor mereka (kanan), dengan offset giroskop sekitar $+2{,}2$, $-0{,}3$, dan $+0{,}4$ $^\circ$/detik. Nama pengguna Windows pada tangkapan layar ditutup.}{fig:p2kel}{}
+
+\subsection{Percobaan 3 -- Interfacing SPI: IMU MPU6500}
+\fotosatu{0.8}{p3_serial_diam.jpg}{Keluaran Serial Monitor Percobaan 3 pada kondisi sensor diam.}{fig:p3diam}
+
+\fotosatu{0.8}{p3_serial_gerak.jpg}{Keluaran Serial Monitor Percobaan 3 saat sensor digerakkan. Teks pada foto ini saling bertumpuk sehingga tidak semua angka terbaca.}{fig:p3gerak}
+
+\textbf{Prinsip SPI.} SPI memakai empat jalur: SCK, MOSI, MISO, dan CS. Ia bersifat sinkron karena \emph{clock} dibangkitkan master dan \emph{full-duplex} karena data bergeser keluar dan masuk pada setiap pulsa. Perangkat dipilih oleh jalur CS aktif rendah, bukan oleh alamat, sehingga satu perangkat tambahan membutuhkan satu pin CS tambahan. \texttt{SPISettings(1000000, MSBFIRST, SPI\_MODE0)} berarti \emph{clock} 1 MHz, bit paling signifikan lebih dulu, dan mode 0 (\emph{clock} diam pada level rendah, data diambil pada tepi naik). Membaca register dilakukan dengan menarik CS ke LOW, mengirim alamat register dengan bit tertinggi diset (\texttt{reg | 0x80}), lalu memanggil \texttt{SPI.transfer(0x00)} berulang kali untuk menerima 14 byte data berurutan; menulis memakai \texttt{reg \& 0x7F} diikuti nilainya.
+
+\textbf{Pemilihan mode.} Modul yang sama dipakai pada kedua percobaan; mode SPI dipilih dengan menggunakan CS/NCS sebagai \emph{chip select} yang digerakkan master, sedangkan pada Percobaan 2 pin itu ditahan tinggi. Kode juga menulis \texttt{0x10} ke register \texttt{USER\_CTRL} (\texttt{0x6A}) untuk menonaktifkan antarmuka I2C sensor, karena pin SDA dan SCL modul kini dipakai sebagai MOSI dan SCK. Fungsi bit tersebut menurut datasheet MPU-6500 dan perlu diverifikasi.
+
+\textbf{Pemeriksaan WHO\_AM\_I.} Pada \texttt{setup()} kode membaca register \texttt{0x75} dan menghentikan program dalam \texttt{while(true)} bila nilainya bukan 0x70 (identitas MPU6500). Karena nilai sensor tercetak terus-menerus pada Gambar~\ref{fig:p3diam} dan \ref{fig:p3gerak}, pemeriksaan ini lolos. Baris yang mencetak nilai \texttt{WHO\_AM\_I} sendiri tidak tertangkap dalam dokumentasi, jadi kelulusannya disimpulkan secara tidak langsung.
+
+\textbf{Hasil.} Pada kondisi diam (Gambar~\ref{fig:p3diam}) nilainya hampir sama dengan Percobaan 2: AX, AY mendekati nol, AZ sekitar 1,0 g, dan giroskop memiliki offset yang sama (Tabel~\ref{tab:diam}). Pada Gambar~\ref{fig:p3gerak}, baris-baris awal berisi nilai yang menyimpang jauh: AX dan AY bergeser sampai beberapa persepuluh g, AZ berkisar antara sekitar 0,9 dan 1,05 g, dan giroskop mencapai orde puluhan $^\circ$/detik. Empat baris terakhir kembali mendekati nilai diam. Angka giroskop tidak dikutip satu per satu karena digitnya saling bertumpuk. Dengan \texttt{delay(100)}, pembacaan dicetak paling banyak sekitar 10 kali per detik, sehingga gerakan yang lebih cepat dari itu hanya tertangkap sebagian.
+
+\textbf{Waktu transaksi.} Satu pembacaan \emph{burst} memindahkan 15 byte (1 alamat + 14 data), yaitu 120 bit atau sekurang-kurangnya 120 $\mu$s pada 1 MHz. Itu adalah batas bawah dari sisi kabel; \texttt{SPI.transfer()} per byte menambahkan waktu perangkat lunak. Kode mengukur \texttt{elapsed} dengan \texttt{micros()}, tetapi tidak mencetaknya, jadi waktu sebenarnya tidak diketahui.
+
+\subsection{Percobaan 4 -- DMA: Pembacaan IMU MPU6500 via SPI dengan DMA}
+\fotosatu{0.8}{p4_serial_diam.jpg}{Keluaran Serial Monitor Percobaan 4 pada kondisi sensor diam.}{fig:p4diam}
+
+\fotosatu{0.8}{p4_serial_gerak.jpg}{Keluaran Serial Monitor Percobaan 4: tujuh baris pertama saat diam, kemudian sensor diputar.}{fig:p4gerak}
+
+\textbf{Prinsip DMA pada kode.} DMA memindahkan data antara memori dan periferal tanpa CPU menyalin byte satu per satu. Kode memakai driver \texttt{spi\_master} ESP-IDF dengan \texttt{SPI\_DMA\_CH\_AUTO}: program menyiapkan \texttt{txBuf} dan \texttt{rxBuf} (16 byte, rata 4 byte), mengantrekan satu transaksi dengan \texttt{spi\_device\_queue\_trans}, lalu mengambil hasilnya dengan \texttt{spi\_device\_get\_trans\_result}. Panjang transaksi dibulatkan ke atas menjadi kelipatan 4 byte: 1 byte alamat + 14 byte data = 15 byte menjadi 16 byte, dan satu byte tambahan itu hanya pengisi yang tidak dipakai. Pada 1 MHz, 16 byte memakan 128 $\mu$s.
+
+\textbf{Apakah DMA lebih cepat?} Dalam kode ini, \texttt{spi\_device\_get\_trans\_result} dipanggil tepat setelah antrean dengan \texttt{portMAX\_DELAY}, sehingga \texttt{loop()} berhenti menunggu hingga transaksi selesai dan tidak ada pekerjaan lain yang dikerjakan secara paralel. Untuk transaksi sekecil 16 byte, waktunya didominasi oleh \emph{clock} 1 MHz itu sendiri, ditambah \emph{overhead} driver, sehingga DMA hampir pasti tidak memberi keuntungan waktu yang berarti dibanding Percobaan 3. Keuntungan DMA muncul pada transfer besar atau bila CPU mengerjakan hal lain sambil menunggu. Ini analisis teori. Seperti pada Percobaan 3, \texttt{elapsed} diukur tetapi tidak dicetak, jadi perbandingan waktu SPI biasa dan DMA tidak dapat disajikan dari data yang ada. Selain itu, \texttt{delay(50)} pada Percobaan 4 dibanding \texttt{delay(100)} pada Percobaan 3 membuat laju cetak kedua log berbeda tanpa ada kaitannya dengan DMA.
+
+\textbf{Hasil kondisi diam.} Data valid terbaca lewat DMA (program berhenti bila \texttt{WHO\_AM\_I} salah, dan nilai terus tercetak), dan offset giroskop sama dengan Percobaan 3 (Tabel~\ref{tab:diam}), sesuai harapan karena sensor dan register yang dibaca sama.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|l|c|c|c|}
+\hline
+\textbf{Sumber} & \textbf{Antarmuka} & \textbf{GX} & \textbf{GY} & \textbf{GZ}\\\hline
+Percobaan 2 (kami) & I2C & $-3{,}0$ s.d. $-3{,}2$ & $+1{,}4$ s.d. $+1{,}6$ & $-2{,}5$ s.d. $-2{,}6$\\\hline
+Percobaan 3 (kami) & SPI & $-3{,}11 \pm 0{,}05$ & $+1{,}53 \pm 0{,}09$ & $-2{,}55 \pm 0{,}04$\\\hline
+Percobaan 4 (kami) & SPI + DMA & $-3{,}12 \pm 0{,}06$ & $+1{,}50 \pm 0{,}06$ & $-2{,}54 \pm 0{,}05$\\\hline
+Kelompok 26 (sensor lain) & I2C & $+2{,}1$ s.d. $+2{,}3$ & $-0{,}4$ s.d. $-0{,}2$ & $+0{,}4$ s.d. $+0{,}5$\\\hline
+\end{tabularx}
+\caption{Giroskop pada kondisi diam ($^\circ$/detik). Percobaan 3 dan 4: rata-rata $\pm$ simpangan baku dari 14 baris yang dibaca manual dari foto layar; lainnya: kisaran baris yang terbaca.}\label{tab:diam}
+\end{table}
+
+Selisih rata-rata antara Percobaan 3 dan 4 (paling besar 0,03 $^\circ$/detik) lebih kecil daripada simpangan bakunya (0,04 sampai 0,09 $^\circ$/detik), jadi tidak ada perbedaan yang dapat dipastikan antara SPI biasa dan DMA, dan keduanya berbeda jelas dari sensor Kelompok 26.
+
+\textbf{Hasil gerak.} Pada Gambar~\ref{fig:p4gerak}, GZ bergerak dari sekitar $-2{,}5$ (diam) ke $+18{,}31$, $+50{,}90$, $+72{,}35$, dan $+9{,}67$, kembali ke $-2{,}67$, lalu ke $-12{,}91$ dan $-47{,}85$ $^\circ$/detik. Perubahan tanda GZ menunjukkan arah putar yang berlawanan. GX dan GY relatif kecil (GX paling jauh $-10{,}34$ dan GY paling jauh $+2{,}95$ $^\circ$/detik), sehingga putaran terutama terjadi pada sumbu Z, yang konsisten dengan sensor diputar mendatar (arah gerakan tidak dicatat saat praktikum). Puncak 72,35 $^\circ$/detik sekitar 29\% dari rentang $\pm$250 $^\circ$/detik, jadi giroskop tidak jenuh. AZ berubah antara 0,80 dan 1,26 g. Satu baris dengan AX $-0{,}11$, AY $+0{,}04$, AZ $+1{,}26$ memiliki besar vektor sekitar 1,27 g; sensor yang hanya miring tidak mungkin memberi lebih dari 1 g, sehingga di samping kemiringan terdapat percepatan linier dari gerakan tangan.
+
+\subsection{Percobaan 5 -- Komunikasi Ethernet via SPI (W5500)}
+\fotosatu{0.85}{p5_serial.jpg}{Keluaran Serial Monitor Percobaan 5 (cuplikan dari foto layar; sisi kanan teks terpotong pada foto aslinya).}{fig:p5serial}
+
+\fotosatu{0.55}{p5_ping.png}{Hasil \texttt{ping 192.168.1.177} pada Command Prompt: dua percobaan pertama gagal, percobaan ketiga berhasil.}{fig:p5ping}
+
+\textbf{Peran W5500 dan SPI.} W5500 adalah pengendali Ethernet dengan tumpukan jaringan (ARP dan ICMP) di dalam chip. ESP32 hanya mengatur chip itu lewat SPI pada pin yang sama dengan Percobaan 3 dan 4 (SCK 18, MISO 19, MOSI 23, CS 5). \texttt{Ethernet.begin(mac, ip)} mengisi alamat MAC (DE:AD:BE:EF:FE:ED pada kode) dan IP 192.168.1.177, sedangkan \texttt{loop()} kosong karena balasan \emph{ping} ditangani perangkat keras W5500 tanpa kode tambahan, seperti dijelaskan modul. Bila chip tidak menjawab lewat SPI, \texttt{hardwareStatus()} akan menghentikan program; pesan \emph{``ESP32 + W5500 siap''} yang muncul pada Gambar~\ref{fig:p5serial} menunjukkan program lolos dari pemeriksaan itu.
+
+\textbf{Jaringan.} IP laptop 192.168.1.10 dan IP ESP32 192.168.1.177 dengan \emph{mask} 255.255.255.0 berada pada jaringan 192.168.1.0/24 yang sama, sehingga paket dikirim langsung setelah ARP tanpa \emph{gateway}.
+
+\textbf{Pesan Serial Monitor.} Gambar~\ref{fig:p5serial} memuat peringatan \emph{``kabel Ethernet (RJ45) tidak terdeteksi terhubung''}, lalu \emph{``ESP32 + W5500 siap. IP: 192.168.1.177''}. Pemeriksaan \texttt{linkStatus()} hanya dijalankan satu kali di \texttt{setup()}, sehingga peringatan itu berarti pada saat boot belum ada \emph{link} dengan laptop. Bila kabel dipasang sesudahnya, tidak ada pesan baru; tiadanya pesan susulan tidak berarti \emph{link} tetap mati.
+
+\textbf{Hasil \emph{ping}.} Gambar~\ref{fig:p5ping} memuat tiga percobaan. Pada dua yang pertama, semua paket hilang (4 terkirim, 0 diterima, 100\% \emph{loss}); percobaan kedua diawali tiga baris \emph{``General failure''} sebelum \emph{``Request timed out''}. Pada percobaan ketiga semua balasan diterima (4 dari 4, 0\% \emph{loss}), dengan \texttt{bytes=32}, \texttt{time<1ms}, dan \texttt{TTL=128}. Waktu rata-rata 0 ms bukan berarti nol; \emph{ping} Windows tidak menampilkan resolusi di bawah 1 ms.
+
+\textbf{Mengapa gagal lalu berhasil?} Menurut perilaku umum Windows, \emph{``General failure''} biasanya muncul saat antarmuka jaringan lokal tidak dapat mengirim, misalnya karena tidak ada \emph{link}, sedangkan \emph{``Request timed out''} berarti paket terkirim tetapi tidak dibalas. Tiga bukti yang terdokumentasi sejalan dengan masalah \emph{link} fisik sebelum \emph{ping} berhasil: peringatan kabel pada Serial Monitor saat boot, ujung RJ45 yang tergeletak dan belum terpasang pada foto rangkaian (Gambar~\ref{fig:p5rangk}), dan status \emph{Not connected} pada pengaturan Ethernet (Gambar~\ref{fig:p5ip}). Tidak ada catatan tindakan antara percobaan kedua dan ketiga. Penjelasan yang paling cocok dengan bukti adalah kabel RJ45 akhirnya tertancap rapat pada laptop, tetapi ini kesimpulan dari kecocokan bukti, bukan sesuatu yang tercatat. Penyebab lain, misalnya \emph{auto-negotiation} yang butuh waktu setelah kabel dipasang, tidak dapat dikesampingkan.
+
+\textbf{Apakah yang membalas benar W5500?} Nilai \texttt{TTL=128} tidak membedakan sumber balasan, karena 128 juga nilai bawaan Windows. Bukti bahwa W5500 yang membalas bersifat tidak langsung: alamat 192.168.1.177 hanya dikonfigurasi pada ESP32 dan tidak ada perangkat lain yang diketahui memakainya. Verifikasi langsung dapat dilakukan dengan perintah \texttt{arp -a} yang seharusnya menampilkan MAC DE-AD-BE-EF-FE-ED untuk 192.168.1.177, atau dengan mencabut kabel dan memastikan balasan berhenti. Keduanya tidak dilakukan.
+
+\subsection{Perbandingan UART, I2C, dan SPI}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|X|X|X|}
+\hline
+ & \textbf{UART} & \textbf{I2C} & \textbf{SPI}\\\hline
+Jalur sinyal & TX, RX (per hubungan) & SDA, SCL (bersama) & SCK, MOSI, MISO (bersama) + 1 CS per perangkat\\\hline
+\emph{Clock} & Asinkron (baud rate sama) & Sinkron & Sinkron\\\hline
+Pemilih perangkat & Tidak ada (titik ke titik) & Alamat 7 bit & Jalur CS\\\hline
+Arah & Dua arah, jalur terpisah & Satu jalur data, bergantian & \emph{Full-duplex}\\\hline
+Kecepatan pada percobaan & 115200 baud & 100 kHz pada kode$^{*}$ & 1 MHz\\\hline
+Batas atas data (teori) & $115200/10 \approx 11{,}5$ kB/s & $100000/9 \approx 11{,}1$ kB/s & $10^6/8 = 125$ kB/s\\\hline
+Dipakai pada & Percobaan 1 & Percobaan 2, Tugas Modul & Percobaan 3, 4, 5\\\hline
+\end{tabularx}
+\caption{Perbandingan ketiga antarmuka pada pengaturan percobaan. Batas atas dihitung dari jumlah \emph{clock} per byte (10 untuk UART, 9 untuk I2C termasuk \emph{ACK}, 8 untuk SPI), di luar \emph{overhead} alamat dan jeda. $^{*}$U8g2 dapat menaikkan \emph{clock} bus ke 400 kHz.}
+\end{table}
+
+\section{Hasil Tugas Modul}
+Tugas modul meminta simulasi dengan dua IMU MPU6050 dan dua OLED I2C, dengan satu OLED menampilkan keluaran satu IMU, dan keempat perangkat disambungkan sekaligus pada satu bus I2C. Simulasi dibuat di Wokwi dengan ESP32 DevKit C V4, dua komponen \texttt{wokwi-mpu6050}, dan dua komponen \texttt{board-ssd1306}.
+
+\subsection{Rancangan}
+Keempat perangkat memakai pin yang sama: SDA ke GPIO 21, SCL ke GPIO 22, VCC ke 3V3, dan GND ke GND. Perbedaan hanya pada alamat I2C.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|c|X|l|}
+\hline
+\textbf{Perangkat} & \textbf{Alamat} & \textbf{Cara menentukan alamat} & \textbf{Ditampilkan di}\\\hline
+IMU1 (MPU6050) & 0x68 & Pin AD0 ke GND & OLED1\\\hline
+IMU2 (MPU6050) & 0x69 & Pin AD0 ke 3V3 & OLED2\\\hline
+OLED1 (SSD1306) & 0x3C & Atribut \texttt{i2cAddress} = 0x3c & --\\\hline
+OLED2 (SSD1306) & 0x3D & Atribut \texttt{i2cAddress} = 0x3d & --\\\hline
+\end{tabularx}
+\caption{Alamat I2C keempat perangkat pada satu bus.}
+\end{table}
+
+Pada modul OLED nyata, alamat 0x3D umumnya dipilih lewat jumper atau \emph{solder pad} pada modul, dan tidak semua modul menyediakannya (perlu diperiksa pada \emph{datasheet} modul yang dipakai).
+
+Alur program (Kode~\ref{lst:multi}): \texttt{setup()} menyalakan bus (\texttt{Wire.begin(21, 22)}, 100 kHz), mengatur alamat tiap OLED dengan \texttt{setI2CAddress(alamat * 2)}, memindai bus dengan \texttt{scanBus()}, lalu menginisialisasi tiap IMU (bangun dari tidur, giroskop $\pm$250 $^\circ$/detik, akselerometer $\pm$2 g) dan mencetak hasilnya \emph{OK} atau \emph{GAGAL}. Kegagalan inisialisasi tidak menghentikan program. \texttt{loop()} membaca 14 byte dari tiap IMU, menampilkan nilainya pada OLED pasangannya dan Serial Monitor, lalu \texttt{delay(200)}. Bila pembacaan satu IMU gagal, OLED pasangannya menampilkan \emph{``IMU TIDAK TERDETEKSI''}.
+
+\subsection{Kode Program}
+\lstinputlisting[language=C++,caption={Kode kontrol multi device: dua MPU6050 dan dua OLED pada satu bus I2C},label={lst:multi}]{src/multi_i2c.cpp}
+
+\subsection{Hasil Simulasi}
+\textbf{Semua perangkat terpasang.} IMU1 diberi percepatan AX = 0,5 g dan kecepatan sudut sumbu Y 30 $^\circ$/detik pada panel atribut Wokwi, sedangkan IMU2 dibiarkan pada nilai bawaan (AZ = 1 g, lainnya nol). Nilai dibuat berbeda agar tertukarnya OLED dapat terlihat.
+
+\fotosatu{0.95}{wokwi_rangkaian.png}{Simulasi Wokwi dengan keempat perangkat terpasang: OLED 0x3C menampilkan data IMU1 dan OLED 0x3D menampilkan data IMU2.}{fig:wokwi1}
+
+\fotosatu{0.85}{wokwi_serial.png}{Serial Monitor simulasi dengan keempat perangkat terpasang.}{fig:wokwi2}
+
+Gambar~\ref{fig:wokwi2} menunjukkan pemindaian bus menemukan \emph{``0x3C 0x3D 0x68 0x69 (total 4)''}, dan kedua IMU berhasil diinisialisasi. Pada tiap baris data, IMU1 melaporkan AX +0,50 g dan GY +30,0 $^\circ$/detik, sedangkan IMU2 melaporkan AX 0,00 g, AZ +1,00 g, dan giroskop 0,0. Pada Gambar~\ref{fig:wokwi1}, OLED berjudul \emph{``IMU1 0x68 -> OLED 0x3C''} menampilkan AX +0,50 dan GY +30,0, sedangkan OLED berjudul \emph{``IMU2 0x69 -> OLED 0x3D''} menampilkan nilai IMU2. Tiap OLED menampilkan IMU pasangannya, tanpa nilai yang tertukar.
+
+\textbf{IMU1 dilepas.} IMU1 dihapus dari rangkaian tanpa mengubah kode atau kabel perangkat lain.
+
+\fotosatu{0.9}{wokwi_lepas_rangkaian.png}{Simulasi setelah IMU1 dilepas: OLED 0x3C menampilkan \emph{``IMU TIDAK TERDETEKSI''}, OLED 0x3D tetap menampilkan data IMU2.}{fig:wokwi3}
+
+\fotosatu{0.7}{wokwi_lepas_serial.png}{Serial Monitor simulasi setelah IMU1 dilepas.}{fig:wokwi4}
+
+Gambar~\ref{fig:wokwi4} menunjukkan pemindaian kini menemukan tiga alamat (0x3C, 0x3D, 0x69), inisialisasi IMU1 \emph{GAGAL}, dan IMU2 tetap \emph{OK} serta terus mencetak data. Pada Gambar~\ref{fig:wokwi3}, OLED IMU1 menampilkan pesan tidak terdeteksi, sedangkan OLED IMU2 tidak terpengaruh.
+
+\textbf{Batas simulasi.} Wokwi memverifikasi logika pengalamatan dan penanganan galat pada kode. Ia tidak memodelkan derau, kapasitansi bus, atau kontak kabel yang kurang rapat, padahal itulah dugaan masalah pada Percobaan 2. Pada perangkat nyata, tiap modul umumnya membawa resistor \emph{pull-up} sendiri, dan empat modul yang dipasang paralel menurunkan hambatan \emph{pull-up} total (nilainya perlu diperiksa pada modul yang dipakai).
+
+\subsection{Jawaban Pertanyaan Analisis}
+\textbf{1. Bagaimana keempat perangkat dibedakan meski berbagi pin yang sama?} Lewat alamat I2C yang unik pada satu bus: 0x68, 0x69, 0x3C, dan 0x3D. ESP32 sebagai master mengawali setiap transaksi dengan kondisi \emph{start}, alamat 7 bit, dan bit baca/tulis; hanya perangkat dengan alamat yang cocok yang membalas \emph{ACK}, sedangkan tiga perangkat lain mengabaikannya. Transaksi berlangsung satu per satu, sehingga pada satu saat hanya ada satu pasangan master dan perangkat yang aktif. Keempat perangkat dapat berbagi jalur tanpa hubung singkat karena keluaran I2C bersifat \emph{open-drain}: perangkat hanya menarik jalur ke LOW, dan resistor \emph{pull-up} yang mengembalikannya ke HIGH. Dua IMU yang sejenis dibedakan oleh pin AD0 (LOW memberi 0x68, HIGH memberi 0x69), dan dua OLED yang sejenis dibedakan oleh pengaturan alamat (0x3C dan 0x3D). Kode lalu memetakan IMU1 ke OLED1 dan IMU2 ke OLED2. Buktinya pada simulasi: pemindaian menemukan empat alamat berbeda, dan nilai yang berbeda tampil pada OLED yang tepat. Syaratnya, alamat harus unik di bus; dua sensor sejenis dengan alamat tetap akan bertabrakan dan memerlukan pin alamat atau \emph{multiplexer} I2C.
+
+\textbf{2. Bila salah satu IMU dilepas, apakah tiga perangkat lain tetap normal tanpa mengubah kode maupun kabel?} Ya, pada rancangan ini. Jalur SDA dan SCL bersifat bersama, sehingga tiga perangkat lain tetap tersambung dan tidak bergantung pada IMU yang dilepas. IMU yang dilepas tidak membalas \emph{ACK}, sehingga \texttt{endTransmission()} atau \texttt{requestFrom()} mengembalikan kegagalan, dan fungsi \texttt{initImu()} serta \texttt{readImu()} mengembalikan \texttt{false}. Kode memang dibuat tidak berhenti pada kegagalan: \texttt{setup()} tetap berlanjut, \texttt{loop()} menandai IMU itu tidak terdeteksi, OLED pasangannya menampilkan pesan, dan IMU lain beserta OLED-nya terus bekerja (Gambar~\ref{fig:wokwi3} dan \ref{fig:wokwi4}). Jawaban ``ya'' ini bergantung pada dua syarat. Pertama, kodenya harus tahan terhadap kegagalan: bila ia memakai \texttt{while(true)} saat inisialisasi gagal seperti kode Percobaan 2, 3, dan 4, seluruh program ikut berhenti. Kedua, pelepasan tidak boleh merusak bus secara listrik. Simulasi hanya menghilangkan komponen, sedangkan pada perangkat nyata modul yang rusak atau salah dilepas dapat menahan SDA atau SCL pada LOW dan melumpuhkan seluruh bus. Pada pelepasan IMU yang dilakukan, yang tetap berfungsi adalah OLED1 (menampilkan status ``tidak terdeteksi'', bukan data), OLED2, dan IMU2.
+
+\textbf{3. Mengapa pendekatan berbagi pin tidak langsung berlaku untuk modul yang masing-masing butuh satu jalur data khusus (misalnya sensor analog)?} Berbagi pin pada I2C berhasil karena tiga hal: data pada jalur membawa alamat tujuan, informasinya berupa bit digital berframe yang disinkronkan \emph{clock} sehingga dapat dibagi per waktu, dan keluarannya \emph{open-drain} sehingga banyak perangkat aman berada pada satu jalur. Sensor analog tidak memiliki satu pun dari ketiganya. Ia menyatakan nilai sebagai level tegangan kontinu pada satu kabel, tanpa alamat, tanpa frame, dan tanpa \emph{clock}. Bila dua keluaran analog digabung pada satu pin, keduanya saling menimpa dan membebani, dan ADC hanya mengukur satu tegangan sehingga tidak dapat memisahkan sumbernya. Karena itu tiap sensor analog membutuhkan kanal ADC sendiri, yang jumlah pin-nya terbatas, atau \emph{multiplexer} analog (misalnya 74HC4051) dengan pin kontrol pemilih, atau ADC eksternal berbus I2C (misalnya ADS1115) yang mengubah tegangan menjadi data digital beralamat. Dua cara terakhir pada dasarnya menambahkan unsur pemilih yang tidak dimiliki sinyal analog. UART serupa dengan analog dalam hal ini: ia titik ke titik tanpa alamat, sehingga dua pengirim pada satu jalur RX saling bertabrakan. SPI berbagi SCK, MOSI, dan MISO, tetapi masih membutuhkan satu CS per perangkat, jadi hanya sebagian jalurnya yang dapat dibagi. Solusi berbagi seluruh pin data hanya berlaku untuk komunikasi serial berbus dengan pengalamatan perangkat, seperti I2C, dan tetap dibatasi jumlah alamat yang tersedia serta kapasitansi bus.
+
+\section{Kesimpulan}
+\begin{enumerate}[itemsep=3pt]
+  \item UART bersifat asinkron dan pada percobaan ini memakai 115200 baud, 8N1, dengan TX dan RX disilang dan GND disatukan. Receiver menampilkan counter 2 sampai 9 berurutan pada delapan baris yang terlihat. Satu pesan 26 byte memakan sekitar 2,26 ms atau 0,23\% kanal (perhitungan). Hasil pertukaran peran tidak terdokumentasi.
+  \item Pada I2C, OLED (0x3C) dan MPU6500 (0x68) berbagi SDA dan SCL. Kondisi diam memberi AZ sekitar 1,00 g dan offset giroskop sekitar $-3{,}1$, $+1{,}5$, $-2{,}5$ $^\circ$/detik yang lebih mungkin melekat pada unit sensor daripada berasal dari bus. Terdapat satu galat I2C ($-1$) pada sekitar 10 detik setelah boot, dan derau pada layar OLED yang penyebabnya belum ditentukan (tiga dugaan: kontak kabel, pilihan chip, kecepatan bus).
+  \item Pada SPI (mode 0, 1 MHz), sensor dipilih oleh pin CS. Data konsisten dengan I2C. Satu pembacaan 15 byte membutuhkan minimal 120 $\mu$s dari sisi kabel, tetapi waktu sebenarnya tidak terukur karena \texttt{elapsed} tidak dicetak.
+  \item Pembacaan SPI dengan DMA menghasilkan data valid dengan offset yang sama seperti SPI biasa (selisih lebih kecil daripada simpangan baku). Perbandingan waktu tidak dapat disajikan. Secara teori, DMA tidak memberi keuntungan berarti pada transaksi 16 byte yang dijalankan dengan menunggu seperti pada kode modul.
+  \item W5500 membalas \emph{ping} 4 dari 4 setelah dua percobaan gagal. Kegagalan sejalan dengan \emph{link} fisik yang belum tersambung, tetapi tindakan yang mengubahnya tidak tercatat, dan sumber balasan terbukti secara tidak langsung.
+  \item Pada Tugas Modul, empat perangkat dibedakan oleh alamat unik (0x68, 0x69, 0x3C, 0x3D) pada satu bus, dan simulasi menunjukkan tiga perangkat lain tetap berfungsi bila satu IMU dilepas karena kode tidak berhenti saat gagal. Pola berbagi pin ini hanya berlaku untuk bus beralamat seperti I2C, bukan sinyal analog atau UART.
+  \item Dokumentasi tidak lengkap pada beberapa langkah: pertukaran peran (Percobaan 1), foto \emph{upload}, \texttt{WHO\_AM\_I}, dan Serial Plotter (Percobaan 3), gerakan sensor (Percobaan 2), dan pencetakan \texttt{elapsed} (Percobaan 3 dan 4). Bagian-bagian tersebut ditandai pada analisis dan tidak diisi dengan data perkiraan.
+\end{enumerate}
+
+\section{Lampiran}
+\subsection{Sumber bukti pembanding}
+Gambar~\ref{fig:p1kel} dan \ref{fig:p2kel} berasal dari Kelompok 26 dan hanya dipakai sebagai pembanding. Data kelompok kami adalah gambar lain pada laporan ini.
+
+\subsection{Dokumentasi saat praktikum}
+\fotosatu{0.62}{dok_p2.jpg}{Dokumentasi saat Percobaan 2.}{fig:dok1}
+\fotosatu{0.62}{dok_p4_papan.jpg}{Papan modul pada Percobaan 4.}{fig:dok2}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{foto setelah selesai.png}
+    \caption{Dokum kelompok setelah selesai}
+    \label{fig:placeholder}
+\end{figure}

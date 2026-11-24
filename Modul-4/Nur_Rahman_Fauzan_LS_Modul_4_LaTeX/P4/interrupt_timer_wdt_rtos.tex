@@ -1,0 +1,189 @@
+\emergencystretch=3em
+\sloppy
+\section{Pendahuluan}
+\subsection{Latar Belakang}
+Pada Modul 1 sampai Modul 3, program dijalankan secara berurutan di dalam \texttt{loop()}: baca masukan, olah, lalu keluarkan hasil. Pola ini cukup selama tidak ada tuntutan waktu. Dunia nyata tidak menunggu \texttt{loop()} selesai. Tombol dapat ditekan kapan saja, poros motor menghasilkan pulsa encoder terus-menerus, sensor harus dibaca pada interval yang tetap, dan satu pekerjaan berat dapat membuat pekerjaan lain, misalnya pembaruan layar, tertunda. Selain itu, program dapat macet (\textit{hang}) karena galat yang tidak terduga, padahal sistem tertanam sering bekerja tanpa pengawasan manusia.
+
+Empat mekanisme pada Modul 4 menjawab masalah-masalah tersebut. \textit{Interrupt} membuat mikrokontroler merespons suatu kejadian segera tanpa memeriksa pin secara terus-menerus. \textit{Timer interrupt} menjalankan tugas periodik pada interval yang tetap tanpa memblokir program utama. \textit{Watchdog timer} me-reset sistem secara otomatis bila program berhenti menunjukkan bahwa ia masih berjalan. Multitasking dengan FreeRTOS memungkinkan beberapa pekerjaan berjalan bergantian, atau benar-benar bersamaan pada dua core ESP32, dan saling bertukar data lewat \textit{queue}. Keempatnya dipakai pada produk nyata, misalnya pembacaan encoder untuk kendali motor pada robot, dan peralatan yang harus pulih sendiri setelah macet.
+
+Berdasarkan Modul 4, ruang lingkup praktikum ini adalah lima percobaan pada ESP32 dengan PlatformIO (framework Arduino, \texttt{platform = espressif32@6.5.0}). Percobaan 1 membuktikan bahwa \textit{external interrupt} tetap berjalan ketika \texttt{loop()} macet dan memakainya sebagai tombol restart darurat. Percobaan 2 membaca \textit{quadrature encoder} dengan \textit{external interrupt} untuk menghitung pulsa dan arah putaran. Percobaan 3 membandingkan tugas periodik dengan \textit{timer interrupt} dan dengan \texttt{delay()}. Percobaan 4 memakai \textit{watchdog timer} untuk memulihkan program yang macet. Percobaan 5 membandingkan program dengan dan tanpa multitasking FreeRTOS. Tugas Modul meminta satu contoh sistem yang membutuhkan \textit{interrupt}, \textit{watchdog}, dan multitasking, beserta simulasinya.
+
+\subsection{Dasar Teori}
+\subsubsection{Polling dan External Interrupt}
+Pada \textit{polling}, program memeriksa status suatu pin berulang kali di dalam \texttt{loop()}. Cara ini sederhana, tetapi waktu respons bergantung pada lamanya satu putaran \texttt{loop()}, dan CPU terus bekerja meskipun tidak ada kejadian. Pada \textit{interrupt}, perangkat keras mendeteksi kejadian (misalnya perubahan level pada pin GPIO), menghentikan sementara program utama, menjalankan fungsi khusus bernama \textit{Interrupt Service Routine} (ISR), lalu program utama dilanjutkan dari titik semula. Mode pemicu pada ESP32 adalah \texttt{RISING} (LOW ke HIGH), \texttt{FALLING} (HIGH ke LOW), dan \texttt{CHANGE} (kedua arah). Karena dipicu oleh perangkat keras, ISR tetap dapat berjalan walaupun \texttt{loop()} sedang terjebak dalam \textit{infinite loop}, selama interrupt tidak dinonaktifkan secara global.
+
+\subsubsection{Menulis ISR di ESP32}
+Beberapa aturan berlaku ketika menulis ISR pada ESP32.
+\begin{itemize}[noitemsep]
+	\item \textbf{Singkat dan tidak memblokir.} Selama ISR berjalan, program utama berhenti, dan interrupt lain yang tidak lebih tinggi prioritasnya tertunda. ISR tidak boleh memanggil \texttt{delay()} atau menunggu suatu kejadian, dan sebaiknya tidak mencetak ke Serial.
+	\item \textbf{Variabel \texttt{volatile}.} Variabel yang dipakai bersama oleh ISR dan \texttt{loop()} dideklarasikan \texttt{volatile} agar compiler tidak menyimpan nilainya di register dan melewatkan perubahan dari ISR.
+	\item \textbf{\texttt{IRAM\_ATTR}.} Atribut ini menempatkan fungsi ISR di RAM internal supaya tetap dapat dieksekusi ketika Flash tidak dapat diakses oleh kode (misalnya saat cache Flash sedang dinonaktifkan).
+	\item \textbf{Critical section.} ESP32 memiliki dua core, sedangkan menonaktifkan interrupt atau menghentikan \textit{scheduler} hanya berlaku pada core yang memanggilnya, sehingga tidak menjamin saling-eksklusi antar core. Variabel yang diakses dari ISR dan \texttt{loop()} dilindungi dengan \textit{spinlock} bertipe \texttt{portMUX\_TYPE}, memakai \texttt{portENTER\_CRITICAL\_ISR()} dan \texttt{portEXIT\_CRITICAL\_ISR()} di dalam ISR, serta \texttt{portENTER\_CRITICAL()} dan \texttt{portEXIT\_CRITICAL()} di luar ISR.
+	\item \textbf{Pola \textit{flag}.} ISR hanya menandai bahwa kejadian terjadi, dan pekerjaan yang lebih lama dikerjakan di \texttt{loop()} atau di sebuah task.
+\end{itemize}
+
+\subsubsection{Quadrature Encoder}
+\textit{Quadrature encoder} memiliki dua kanal, A dan B, yang menghasilkan gelombang kotak dengan beda fase 90\textdegree. Setiap pulsa menandakan perpindahan poros sebesar satu langkah sudut, sehingga jumlah pulsa menyatakan posisi. Arah putaran diketahui dari urutan tepi kedua kanal: pada satu arah A mendahului B, pada arah sebaliknya B mendahului A. Pada kode modul, interrupt dipasang pada tepi naik kanal A, dan level kanal B dibaca di dalam ISR untuk menentukan arah. Dengan cara ini satu siklus kanal A menghasilkan satu hitungan; memakai tepi kedua kanal dapat menghasilkan sampai empat kali lipat resolusi. Hubungan antara level B dan arah ``maju'' ditentukan oleh konvensi dan pemasangan kabel, sehingga menukar kabel A dan B membalik arah yang terbaca. Selisih jumlah pulsa tiap interval waktu tertentu menyatakan kecepatan putar.
+
+\subsubsection{Timer Interrupt}
+Selain pin eksternal, ESP32 memiliki \textit{hardware timer} yang menghitung pada frekuensi tetap dan dapat memicu interrupt ketika hitungannya mencapai nilai alarm. Timer menghitung dari clock dasar 80 MHz yang dibagi \textit{prescaler}, sehingga periode alarm adalah
+\[
+T_{\text{alarm}} = \frac{N_{\text{alarm}} \times N_{\text{prescaler}}}{80 \times 10^{6}\ \text{Hz}}
+\]
+Dengan prescaler 80, satu tick bernilai 1 $\mu$s, dan nilai alarm 500\,000 menghasilkan periode 500 ms (sesuai kode Percobaan 3). Mode \textit{autoreload} membuat timer mengulang tanpa campur tangan program. Timer berjalan terpisah dari program utama, sehingga periodenya tidak dipengaruhi lamanya pekerjaan lain, tetapi ISR-nya tetap harus singkat.
+
+\subsubsection{Watchdog Timer}
+\textit{Watchdog timer} (WDT) adalah penghitung waktu perangkat keras yang me-reset sistem bila tidak ``diberi makan'' (di-reset hitungannya) dalam batas waktu tertentu. Program yang sehat memberi makan watchdog secara berkala, sedangkan program yang macet berhenti memberi makan sehingga watchdog kedaluwarsa. Dokumentasi ESP-IDF membedakan beberapa watchdog:
+\begin{itemize}[noitemsep]
+	\item \textbf{RTC Watchdog} mengawasi waktu \textit{boot} sampai fungsi utama pengguna dimulai.
+	\item \textbf{Interrupt Watchdog (IWDT)} mendeteksi ISR atau \textit{critical section} yang menghalangi interrupt berjalan terlalu lama. Bila kedaluwarsa, tindakan bawaannya adalah \textit{panic} dengan pesan ``Interrupt wdt timeout on CPU0/CPU1''.
+	\item \textbf{Task Watchdog (TWDT)} mengawasi task. Secara bawaan ia mengawasi \textit{idle task} tiap core, dan task lain dapat mendaftar dengan \texttt{esp\_\allowbreak task\_\allowbreak wdt\_\allowbreak add()} lalu wajib memanggil \texttt{esp\_\allowbreak task\_\allowbreak wdt\_\allowbreak reset()} secara berkala. Tindakan bawaan saat kedaluwarsa adalah mencetak peringatan, sedangkan \textit{panic} dan reset sistem harus diaktifkan.
+\end{itemize}
+Pada Percobaan 4, \texttt{esp\_\allowbreak task\_\allowbreak wdt\_\allowbreak init(WDT\_TIMEOUT\_S, true)} mengatur TWDT dengan batas 5 detik dan parameter \texttt{true} agar sistem di-reset saat kedaluwarsa, \texttt{esp\_\allowbreak task\_\allowbreak wdt\_\allowbreak add(NULL)} mendaftarkan task yang sedang berjalan, dan \texttt{esp\_\allowbreak task\_\allowbreak wdt\_\allowbreak reset()} dipanggil saat tombol ditekan.
+
+\subsubsection{Multitasking dengan FreeRTOS}
+Arduino-ESP32 berjalan di atas FreeRTOS. Sebuah \textbf{task} adalah fungsi yang berjalan terus (biasanya berisi \texttt{while(true)}) dengan stack dan prioritas sendiri. \textit{Scheduler} memilih task dengan prioritas tertinggi yang siap berjalan, dan sebuah task yang menunggu (misalnya lewat \texttt{vTaskDelay()}) membiarkan task lain memakai CPU. Fungsi \texttt{loop()} Arduino sendiri berjalan sebagai salah satu task.
+
+ESP32 memiliki dua core identik, CPU0 (PRO\_CPU) dan CPU1 (APP\_CPU). Task dibuat dengan \texttt{xTaskCreate\allowbreak PinnedToCore()} dan dapat dikunci pada core tertentu atau dibiarkan tanpa afinitas. Menurut dokumentasi ESP-IDF, tugas nirkabel biasanya ditempatkan di CPU0 dan sisa aplikasi di CPU1. Dengan dua core, dua task benar-benar berjalan bersamaan, bukan hanya bergantian.
+
+\textbf{Queue} adalah antrean FIFO yang dipakai untuk mengirim data antar task. Data disalin ke dalam queue, \texttt{xQueueSend()} dan \texttt{xQueueReceive()} dapat diberi batas waktu tunggu, dan ISR memakai varian \texttt{FromISR}. Queue berkapasitas satu yang diisi dengan \texttt{xQueueOverwrite()} berfungsi sebagai ``kotak surat'' yang selalu menyimpan nilai terbaru, seperti pada Percobaan 5.
+
+\paragraph{Rujukan.} (1) Modul 4 Praktikum Sistem Tertanam, \textit{Interrupt, Timer, Watchdog, \& Multitasking}. (2) Espressif Systems, ESP-IDF Programming Guide v5.3, \textit{Watchdogs}, \url{https://docs.espressif.com/projects/esp-idf/en/v5.3.1/esp32/api-reference/system/wdts.html}. (3) Espressif Systems, ESP-IDF Programming Guide v4.4, \textit{ESP-IDF FreeRTOS (SMP)}, \url{https://docs.espressif.com/projects/esp-idf/en/v4.4/esp32/api-guides/freertos-smp.html}.
+
+%===========================================================%
+\section{Tugas Pendahuluan}
+\begin{enumerate}[label=\arabic*., leftmargin=*, itemsep=1.2em]
+
+\item \textbf{Jelaskan perbedaan mendasar antara polling dan interrupt dalam menangani suatu kejadian seperti perubahan sinyal dari tombol pada mikrokontroler.}
+\nopagebreak[4]
+
+Perbedaan mendasarnya adalah siapa yang memulai pengecekan. Pada \textit{polling}, program yang bertanya: \texttt{loop()} membaca pin berulang kali dan baru mengetahui adanya kejadian ketika giliran pembacaannya tiba. Pada \textit{interrupt}, perangkat keras yang memberi tahu: saat tepi sinyal terjadi, CPU menghentikan sementara program utama, menjalankan ISR, lalu kembali ke titik semula.
+
+Sebagai contoh, bila \texttt{loop()} berisi \texttt{delay(500)}, tombol hanya diperiksa dua kali per detik, sehingga penekanan singkat sekitar 100 ms dapat jatuh di antara dua pemeriksaan dan terlewat. Dengan \texttt{attachInterrupt()} pada mode \texttt{FALLING}, tepi turun saat tombol ditekan (konfigurasi \texttt{INPUT\_PULLUP}) langsung memicu ISR, apa pun yang sedang dikerjakan \texttt{loop()}.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{|l|X|X|}
+\hline
+\textbf{Aspek} & \textbf{Polling} & \textbf{Interrupt} \\ \hline
+Pemicu & Program memeriksa pin secara berkala & Perangkat keras memicu CPU saat kejadian terjadi \\ \hline
+Waktu respons & Bergantung pada panjang satu putaran \texttt{loop()} & Singkat dan tidak bergantung pada \texttt{loop()} \\ \hline
+Beban CPU & CPU terus memeriksa walaupun tidak ada kejadian & CPU bebas sampai kejadian muncul \\ \hline
+Risiko & Kejadian singkat terlewat bila \texttt{loop()} sibuk atau berisi \texttt{delay()} & ISR yang lama atau terlalu sering terpicu mengganggu program lain \\ \hline
+Kerumitan & Sederhana, urutan eksekusi mudah ditelusuri & Perlu \texttt{volatile}, \texttt{IRAM\_ATTR}, dan proteksi variabel bersama \\ \hline
+Cocok untuk & Sinyal yang berubah lambat atau sering diperiksa & Kejadian yang jarang atau menuntut respons cepat \\ \hline
+\end{tabularx}
+\end{center}
+
+Interrupt bukan selalu pilihan yang lebih baik. Tombol mekanis mengalami \textit{bouncing} sehingga satu penekanan dapat menghasilkan beberapa tepi dan memicu ISR beberapa kali, jadi tetap perlu \textit{debouncing} (misalnya mengabaikan pemicu yang datang kurang dari beberapa puluh milidetik sejak pemicu sebelumnya). Untuk pulsa berfrekuensi sangat tinggi, jumlah interrupt yang menumpuk dapat membebani CPU, dan ESP32 menyediakan periferal penghitung pulsa (PCNT) sebagai alternatif.
+
+\item \textbf{Mengapa kode di dalam ISR harus dibuat sesingkat dan sesederhana mungkin? Apa risikonya jika ISR berjalan terlalu lama?}
+\nopagebreak[4]
+
+ISR berjalan di atas program yang sedang dikerjakan CPU, sehingga selama ISR berjalan program utama berhenti total, dan interrupt lain yang tidak lebih tinggi prioritasnya harus menunggu. Semakin lama ISR, semakin lama seluruh sistem ``membeku'', dan semakin besar peluang kejadian lain terlambat ditangani atau terlewat. ISR juga berjalan dalam konteks khusus yang tidak boleh memblokir, sehingga \texttt{delay()} atau menunggu suatu kejadian di dalamnya tidak diperbolehkan, dan \texttt{Serial.print()} yang lambat dan berpotensi memblokir sebaiknya dihindari.
+
+Risiko bila ISR terlalu lama:
+\begin{itemize}[noitemsep]
+	\item \textbf{Kejadian terlewat atau terlambat.} Interrupt berikutnya (mis. pulsa encoder berikutnya) dapat tertunda atau hitungannya hilang, sehingga data posisi atau kecepatan salah.
+	\item \textbf{Jitter dan program utama tertahan.} Pekerjaan periodik di \texttt{loop()} atau di task menjadi tidak tepat waktu.
+	\item \textbf{Pergantian task tertunda.} Pada FreeRTOS, pergantian task dijalankan dari interrupt (tick), sehingga ISR atau \textit{critical section} yang lama ikut menunda scheduler.
+	\item \textbf{Reset oleh Interrupt Watchdog.} Pada ESP32, bila interrupt terhalang melebihi batas waktu IWDT, sistem \textit{panic} dengan pesan ``Interrupt wdt timeout'' dan di-reset. Dokumentasi Espressif menyarankan agar ISR dibuat sesingkat mungkin dan komputasinya dialihkan ke task lewat queue.
+	\item \textbf{Variabel bersama lebih rentan.} Semakin lama ISR berjalan, semakin besar peluang \texttt{loop()} atau core lain mengakses variabel bersama pada saat yang tidak aman.
+\end{itemize}
+
+Pola yang dianjurkan adalah ISR hanya menandai kejadian (atau mengirim data ke queue dengan varian \texttt{FromISR}), sedangkan pekerjaan lain dikerjakan di luar ISR.
+
+\begin{lstlisting}[caption={Pola ISR yang dianjurkan: ISR hanya menandai kejadian.}, label={lst:isr}]
+volatile bool tombolDitekan = false;
+
+void IRAM_ATTR isrTombol() {
+  tombolDitekan = true;   // hanya menandai, tidak mengerjakan apa pun
+}
+
+void loop() {
+  if (tombolDitekan) {
+    tombolDitekan = false;
+    // pekerjaan yang lebih lama (Serial.print, I2C, dll.) dikerjakan di sini
+  }
+}
+\end{lstlisting}
+
+Aturan ini adalah pedoman, bukan hukum mutlak. Pada Percobaan 1 modul sengaja memanggil \texttt{esp\_restart()} langsung di ISR, karena aksinya hanya satu panggilan yang tidak kembali, dan karena \texttt{loop()} mungkin sedang macet sehingga tidak akan pernah memeriksa \textit{flag}. Jadi yang dinilai adalah apakah ISR singkat dan tidak memblokir untuk tujuannya.
+
+\item \textbf{Jelaskan perbedaan antara timer interrupt dan penggunaan fungsi delay() dalam menjalankan suatu tugas secara periodik!}
+\nopagebreak[4]
+
+Pada \texttt{delay()}, program menunggu di tempat selama waktu yang diminta, sehingga \texttt{loop()} tidak dapat mengerjakan hal lain. Pada ESP32, \texttt{delay()} diimplementasikan dengan menunda task yang memanggilnya, jadi task lain masih dapat berjalan, tetapi \texttt{loop()} sendiri tetap terkunci. Akibatnya, periode sebenarnya adalah lama pekerjaan ditambah lama \texttt{delay()}. Pada \textit{timer interrupt}, penghitungan waktu dilakukan oleh \textit{hardware timer} yang terpisah dari alur program, sehingga alarm terpicu pada interval tetap walaupun \texttt{loop()} sedang sibuk dengan pekerjaan lain.
+
+Sebagai ilustrasi (angka hipotetis), tugas membalik LED tiap 500 ms yang disertai pekerjaan lain selama 120 ms. Dengan \texttt{delay(500)}, siklusnya 120 + 500 = 620 ms, dan selisih itu menumpuk sebagai penyimpangan waktu. Dengan timer interrupt berperiode 500 ms, alarm tetap datang tiap 500 ms.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{|l|X|X|}
+\hline
+\textbf{Aspek} & \textbf{\texttt{delay()}} & \textbf{Timer interrupt} \\ \hline
+Penghitung waktu & Program menunggu di tempat & \textit{Hardware timer} terpisah dari program \\ \hline
+\texttt{loop()} selama menunggu & Terkunci, tidak dapat mengerjakan hal lain & Tetap berjalan \\ \hline
+Periode & Lama pekerjaan + lama \texttt{delay()} & Tetap sesuai nilai alarm \\ \hline
+Kerumitan & Sangat sederhana & Perlu konfigurasi timer, ISR, dan \texttt{volatile} \\ \hline
+\end{tabularx}
+\end{center}
+
+Ada batasan yang perlu dicermati. Bila ISR timer hanya mengubah \textit{flag} (seperti pada kode modul) dan aksinya baru dikerjakan di \texttt{loop()}, maka ketepatan aksi masih bergantung pada seberapa cepat \texttt{loop()} kembali memeriksa \textit{flag}. Bila \textit{flag} bertipe \texttt{bool} dan \texttt{loop()} terlambat lebih dari satu periode, beberapa alarm menyatu menjadi satu aksi. Ketepatan penuh baru didapat bila aksinya cukup singkat untuk dikerjakan langsung di ISR, atau bila alarm dihitung dengan penghitung. Alternatif yang lebih sederhana daripada timer interrupt adalah polling \texttt{millis()}, yang juga tidak memblokir, tetapi tetap bergantung pada seberapa sering \texttt{loop()} memeriksa waktu.
+
+\item \textbf{Bagaimana watchdog timer bekerja untuk mendeteksi dan memulihkan sistem dari kondisi hang (macet)?}
+\nopagebreak[4]
+
+Watchdog adalah penghitung waktu perangkat keras dengan batas waktu (\textit{timeout}) tertentu. Cara kerjanya:
+\begin{enumerate}[noitemsep]
+	\item Watchdog diaktifkan dengan batas waktu tertentu dan mulai menghitung.
+	\item Program yang sehat memanggil fungsi ``memberi makan'' (di ESP32: \texttt{esp\_\allowbreak task\_\allowbreak wdt\_\allowbreak reset()}) secara berkala, sebelum batas waktu habis, sehingga hitungan kembali ke awal.
+	\item Bila program macet, misalnya terjebak dalam \textit{infinite loop} atau menunggu sensor yang tidak merespons, pemberian makan berhenti dan hitungan terus berjalan sampai batas waktu terlampaui.
+	\item Begitu terlampaui, watchdog memicu tindakan pemulihan, umumnya reset sistem, sehingga program dimulai ulang dari awal.
+\end{enumerate}
+
+Karena penghitungnya berupa perangkat keras, watchdog tetap bekerja walaupun program utama berhenti total. Itulah yang membedakannya dari pengecekan yang dilakukan oleh program itu sendiri. Pada Percobaan 4, batas waktunya 5 detik: tombol yang ditekan sebelum 5 detik memberi makan watchdog dan program terus berjalan, sedangkan bila tombol tidak ditekan sampai 5 detik, watchdog kedaluwarsa dan ESP32 di-reset. Pada ESP32, TWDT hanya mencetak peringatan secara bawaan; reset terjadi bila opsi \textit{panic} diaktifkan, yaitu parameter \texttt{true} pada \texttt{esp\_\allowbreak task\_\allowbreak wdt\_\allowbreak init()} di kode modul.
+
+Beberapa hal membatasi kemampuan watchdog:
+\begin{itemize}[noitemsep]
+	\item \textbf{Hanya mendeteksi ketiadaan ``makanan''.} Watchdog tidak tahu apakah hasil program benar. Bila pemberian makan ditaruh di tempat yang tetap berjalan padahal logika utama macet (misalnya di dalam ISR timer), kemacetan tidak terdeteksi. Pemberian makan sebaiknya ditaruh di titik yang membuktikan program berjalan normal.
+	\item \textbf{Pemilihan \textit{timeout}.} Terlalu pendek menyebabkan reset palsu pada pekerjaan yang memang lama, sedangkan terlalu panjang memperlambat pemulihan.
+	\item \textbf{Keadaan hilang saat reset.} Variabel di RAM tidak terjaga, sehingga data penting perlu disimpan di memori yang tidak hilang.
+\end{itemize}
+
+Berbeda dengan tombol darurat pada Percobaan 1 yang bersifat manual, watchdog memulihkan sistem secara otomatis, tetapi baru bereaksi setelah batas waktunya habis. Keduanya saling melengkapi.
+
+\item \textbf{Jelaskan konsep task dan queue pada FreeRTOS, serta mengapa keduanya berguna untuk multitasking pada mikrokontroler dual-core seperti ESP32.}
+\nopagebreak[4]
+
+\textbf{Task} adalah satuan eksekusi pada FreeRTOS: sebuah fungsi yang berjalan terus dengan stack, prioritas, dan status sendiri (berjalan, siap, menunggu, atau ditangguhkan). \textit{Scheduler} memilih task siap dengan prioritas tertinggi untuk dijalankan, dan sebuah task yang menunggu, misalnya lewat \texttt{vTaskDelay()}, membiarkan task lain memakai CPU. Pada ESP32, task dibuat dengan \texttt{xTaskCreate\allowbreak PinnedToCore(fungsi, nama, ukuran stack, parameter, prioritas, handle, core)}, dan parameter core menentukan apakah task dikunci pada CPU0 atau CPU1.
+
+\textbf{Queue} adalah antrean FIFO yang dipakai untuk mengirim data antar task. Data disalin ke dalam queue, dikirim dengan \texttt{xQueueSend()} dan diambil dengan \texttt{xQueueReceive()}, yang keduanya dapat diberi batas waktu tunggu. Task penerima dapat tertidur sampai ada data, dan ISR memakai varian \texttt{FromISR}.
+
+Kegunaannya pada ESP32 dual-core:
+\begin{itemize}[noitemsep]
+	\item \textbf{Pekerjaan berat tidak menahan pekerjaan lain.} Dua task yang dikunci pada core berbeda benar-benar berjalan bersamaan. Pada Percobaan 5, perhitungan berat di satu core tidak menunda animasi OLED di core lain, sedangkan tanpa multitasking keduanya harus bergantian di satu \texttt{loop()}.
+	\item \textbf{Pertukaran data yang aman.} Dua task di core berbeda berjalan sungguh-sungguh paralel, sehingga variabel global bersama rawan konflik dan membutuhkan \textit{critical section}. Queue menyediakan jalur komunikasi yang sudah dirancang untuk dipakai antar task, sehingga task tidak perlu saling menunggu atau berbagi variabel secara langsung.
+	\item \textbf{Memisahkan laju kerja.} Pengirim dan penerima dapat berjalan pada kecepatan berbeda, misalnya task komputasi yang lambat dan task tampilan yang cepat. Queue berkapasitas satu dengan \texttt{xQueueOverwrite()} cocok bila yang dibutuhkan hanya nilai terbaru.
+	\item \textbf{Pola ISR ke task.} ISR dapat mengirim data lewat queue sehingga pekerjaan yang lebih lama dikerjakan di task, selaras dengan aturan ISR yang singkat.
+\end{itemize}
+
+Multitasking tidak otomatis lebih cepat. Setiap task memakai RAM untuk stack, perpindahan antar task memiliki biaya, dan prioritas yang salah dapat membuat task tertentu tidak kebagian CPU. Dokumentasi ESP-IDF juga menyebut bahwa tugas nirkabel biasanya berada di CPU0, sehingga menaruh pekerjaan berat di CPU0 dapat mengganggu Wi-Fi atau Bluetooth.
+
+\item \textbf{Buatlah analogi sederhana dalam kehidupan sehari-hari terkait mekanisme WDT, ISR, dan FreeRTOS.}
+\nopagebreak[4]
+
+Bayangkan sebuah restoran kecil. Dapur adalah mikrokontroler, para staf adalah task, dan pemilik restoran mengatur siapa mengerjakan apa. Analogi ini juga menjelaskan Percobaan 1: tombol alarm darurat di dinding bekerja walaupun dapur sedang macet, karena tersambung langsung ke sistem alarm dan tidak bergantung pada kerja koki, setara dengan \textit{external interrupt} yang tetap berjalan walaupun \texttt{loop()} macet.
+
+\begin{center}
+\footnotesize
+\begin{tabularx}{\linewidth}{|p{2.5cm}|X|X|}
+\hline
+\textbf{Mekanisme} & \textbf{Analogi di restoran} & \textbf{Kaitan dengan mikrokontroler} \\ \hline
+FreeRTOS (task, \textit{scheduler}, queue) & Koki memasak di dapur dan pelayan melayani meja, bekerja bersamaan. Pelayan menaruh slip pesanan di rel pesanan, dan koki mengambilnya sesuai urutan. Pemilik menentukan pesanan mana yang didahulukan. & Dua task berjalan paralel pada dua core. Queue menjadi rel pesanan: pengirim dan penerima tidak perlu saling berteriak atau berbagi catatan yang bisa tertimpa. Scheduler dan prioritas mengatur giliran kerja. \\ \hline
+ISR & Saat memasak, koki mendengar bel pintu atau telepon. Ia menghentikan pekerjaannya sebentar, mencatat pesan singkat di slip, lalu kembali memasak. Bila ia mengobrol lama di telepon, masakan di dapur terbengkalai. & Interrupt menghentikan program utama sejenak untuk menangani kejadian, dan ISR harus singkat: cukup mencatat (menandai atau mengirim ke queue), sedangkan pekerjaan lain dikerjakan setelah kembali. \\ \hline
+WDT & Pemilik memasang timer lima menit dan koki harus menekan tombol ``masih jalan'' tiap selesai satu pesanan. Bila lima menit tidak ada penekanan, karena koki pingsan atau dapur macet, alarm berbunyi dan dapur dimulai ulang. & Program memberi makan watchdog secara berkala. Bila macet, pemberian makan berhenti, watchdog kedaluwarsa, dan sistem di-reset. Pesanan setengah jadi hilang, seperti keadaan RAM yang hilang saat reset. \\ \hline
+\end{tabularx}
+\end{center}
+
+\end{enumerate}
