@@ -1,0 +1,399 @@
+\emergencystretch=3em
+% ---------- makro bantu ----------
+% \fotosatu{lebar 0..1}{berkas di img/}{keterangan}{label}
+\newcommand{\fotosatu}[4]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=#1\linewidth]{img/#2}
+    \caption{#3}\label{#4}
+  \end{figure}}
+% \fotodua{berkas1}{berkas2}{keterangan}{label}{}  (argumen ke-5 dikosongkan)
+\newcommand{\fotodua}[5]{%
+  \begin{figure}[H]
+    \centering
+    \begin{minipage}[t]{0.48\linewidth}\centering
+      \includegraphics[width=\linewidth]{img/#1}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.48\linewidth}\centering
+      \includegraphics[width=\linewidth]{img/#2}
+    \end{minipage}
+    \caption{#3}\label{#4}
+  \end{figure}}
+\newcommand{\TODO}[1]{\textcolor{red}{\textbf{[ISI: #1]}}}
+
+%=====================================================================
+\section{Langkah-Langkah Percobaan}
+Praktikum dilaksanakan pada Sabtu, 28 November 2026, sesi 2 (12.30--14.30 WIB), di laboratorium B401. Seluruh percobaan memakai papan modul praktikum dengan ESP32 DevKit (\texttt{board = esp32dev}), diprogram dari VS Code dengan ekstensi PlatformIO (framework Arduino), dan dipantau lewat Serial Monitor pada 115200 baud. Kode setiap percobaan disalin dari modul tanpa perubahan (keterangan praktikan).\footnote{Nama berkas tangkapan layar memakai jam laptop yang tertinggal 15 jam dari WIB. Semua waktu pada laporan ini sudah dikonversi ke WIB dan cocok dengan waktu foto dari ponsel.}
+
+\paragraph{Berkas \texttt{platformio.ini}.}
+Modul menetapkan \texttt{platform = espressif32@6.5.0}, \texttt{board = esp32dev}, \texttt{framework = arduino}, dan \texttt{monitor\_speed = 115200}; Percobaan 1, 4, dan 5 menambah \texttt{lib\_deps = olikraus/U8g2} untuk OLED. Pada awalnya kami memakai \texttt{platformio.ini} milik Modul 3. Unggahan pertama pada Percobaan 1 gagal (sebuah task \emph{Upload} bertanda gagal terlihat pada panel terminal di Gambar~\ref{fig:p1bu1}). Sesudah itu \texttt{platformio.ini} kami sesuaikan dengan Modul 4 (\texttt{platform = espressif32@6.5.0}) dan unggahan berhasil. Versi platform pada \texttt{platformio.ini} Modul 3 dan penyebab kegagalan unggahan pertama tidak terdokumentasi. Isi berkas \texttt{platformio.ini} sendiri tidak difoto; satu-satunya bukti versi platform adalah log \emph{build} yang memuat \texttt{espressif32@6.5.0} (Gambar~\ref{fig:p2plat}). Menurut diskusi komunitas PlatformIO dan catatan rilis Arduino-ESP32, \texttt{espressif32@6.5.0} setara dengan Arduino-ESP32 2.0.14 yang berbasis ESP-IDF v4.4.6; kami tidak memeriksanya langsung ke berkas definisi platform, sehingga keterangan ini kami pakai sebagai dugaan yang cukup kuat, bukan fakta terukur.
+
+\fotosatu{0.9}{p2_platform.png}{Log \emph{build} yang memuat \texttt{platform: espressif32@6.5.0}. Bagian atas terminal masih menampilkan keluaran \emph{build} Percobaan 1, jadi gambar ini hanya dipakai sebagai bukti versi platform, bukan sebagai hasil \emph{build} Percobaan 2.}{fig:p2plat}
+
+\paragraph{Kelengkapan bukti.}
+Tidak semua langkah modul memiliki foto atau tangkapan layar. Tabel~\ref{tab:bukti} merangkum status tiap langkah. Istilah \emph{tidak terdokumentasi} berarti tidak ada foto, video, atau tangkapan layar yang dapat kami tampilkan; istilah itu tidak sama dengan tidak dilakukan.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|c|X|l|X|}
+\hline
+\textbf{No} & \textbf{Langkah} & \textbf{Status} & \textbf{Keterangan}\\\hline
+1 & P1: restart saat kondisi normal & Dilakukan, tidak terdokumentasi langsung & Tidak ada Serial Monitor atau video. Bukti tidak langsung: nilai \emph{Waktu} pada foto OLED turun di antara foto (Gambar~\ref{fig:p1oled})\\\hline
+2 & P1: \texttt{simulateHang()} aktif, animasi berhenti, restart saat hang & Dilakukan, tidak terdokumentasi & Tidak ada foto atau tangkapan layar sesudah unggahan kedua\\\hline
+3 & P2: kabel Channel A dan B ditukar & Dilakukan, tidak terdokumentasi & Tidak ada foto atau tangkapan layar\\\hline
+4 & P3: mode \texttt{delay(500)} murni & Dilakukan, tidak terdokumentasi & Satu-satunya \emph{run} kedua yang terdokumentasi adalah mode campuran (kedua fungsi aktif)\\\hline
+5 & P4: tombol ditekan sebelum timeout & Tidak ingat, tidak terdokumentasi & Pesan \texttt{Tombol ditekan} tidak ada pada tangkapan layar kami\\\hline
+6 & P4: membaca nilai \emph{Timeout} pada OLED & Tidak ingat, tidak terdokumentasi & Foto OLED P4 buram dan tidak kami pakai\\\hline
+7 & P2: tegangan VCC encoder & Tidak diketahui & Label motor dan jalur kabel tidak terbaca jelas pada foto\\\hline
+8 & P4: lama waktu dari mulai sampai reset & Tidak diingat & Hanya ada stempel waktu pada pesan Serial (Subbab~\ref{sub:a4})\\\hline
+\end{tabularx}
+\caption{Status bukti tiap langkah yang tidak memiliki dokumentasi lengkap.}\label{tab:bukti}
+\end{table}
+
+\paragraph{Prosedur umum.}
+Pada tiap percobaan kami (1) merakit komponen sesuai tabel pin, (2) menyalin kode ke \texttt{src/main.cpp}, (3) menjalankan \emph{Build} dan \emph{Upload}, (4) membuka Serial Monitor atau mengamati OLED, lalu (5) mengamati perilaku sistem.
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 1 -- External Interrupt pada Kondisi Sistem Hang (Manual Recovery)}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|c|X|}
+\hline
+\textbf{Komponen} & \textbf{Pin ESP32} & \textbf{Keterangan}\\\hline
+Pushbutton & GPIO 27 & Satu kaki ke GPIO 27, kaki lain ke GND (\texttt{INPUT\_PULLUP})\\\hline
+OLED SDA & GPIO 21 & Bus I2C\\\hline
+OLED SCK (SCL) & GPIO 22 & Bus I2C\\\hline
+OLED VCC / GND & 3.3V / GND & Daya OLED\\\hline
+\end{tabularx}
+\caption{Pemetaan pin Percobaan 1 (menurut modul).}
+\end{table}
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Merakit tombol dan OLED pada papan modul (Gambar~\ref{fig:p1rangk}). Foto diambil sebelum papan diberi daya (USB belum terpasang).
+  \item Menjalankan \emph{Build} (Gambar~\ref{fig:p1build}). Unggahan pertama gagal, lalu setelah \texttt{platformio.ini} disesuaikan unggahan berhasil (Gambar~\ref{fig:p1bu1}).
+  \item Mengamati OLED dengan program normal: animasi roda dan nilai \emph{Waktu} (Gambar~\ref{fig:p1oled}). Menekan tombol dan mengamati board restart. Langkah menekan tombol dilakukan menurut keterangan praktikan, tetapi tidak terdokumentasi.
+  \item Mengaktifkan (\emph{uncomment}) \texttt{simulateHang()}, mengunggah ulang (Gambar~\ref{fig:p1bu2}), mengamati animasi berhenti, lalu menekan tombol dan mengamati board restart. Pengamatan animasi berhenti dan restart dilakukan menurut keterangan praktikan, tetapi tidak terdokumentasi.
+\end{enumerate}
+
+\fotosatu{0.6}{p1_wiring.jpg}{Percobaan 1: rangkaian tombol dan OLED pada papan modul (12.43 WIB, papan belum berdaya).}{fig:p1rangk}
+\fotosatu{0.9}{p1_build.png}{Percobaan 1: hasil \emph{build} (12.41 WIB): \emph{SUCCESS} 101,28 s, Flash 356904 byte.}{fig:p1build}
+\fotosatu{0.9}{p1_upload1.png}{Percobaan 1: unggahan yang berhasil (12.53 WIB): \texttt{Wrote 298864 bytes}, 19,76 s. Pada panel terminal terlihat task \emph{Upload} lain yang bertanda gagal.}{fig:p1bu1}
+\fotosatu{0.9}{p1_upload2.png}{Percobaan 1: unggahan kedua (13.02 WIB): \texttt{Wrote 298960 bytes}, 18,36 s.}{fig:p1bu2}
+\fotodua{p1_oled_a.jpg}{p1_oled_b.jpg}{Percobaan 1: OLED dengan program normal pada 13.00.10 WIB (kiri, \emph{Waktu} sekitar 15 ribu, tiga digit terakhir tidak pasti) dan 13.00.54 WIB (kanan, \emph{Waktu} 4xxx, digit terakhir tidak terbaca). Terlihat piksel liar dan tulisan yang rusak.}{fig:p1oled}{}
+\fotosatu{0.48}{p1_oled_c.jpg}{Percobaan 1: OLED pada 13.02.14 WIB, \emph{Waktu: 2896}. Terlihat titik liar dan lingkaran roda yang terputus di bagian bawah.}{fig:p1oledc}
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 2 -- External Interrupt: Decoding Quadrature Encoder (Pulsa dan Arah)}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|c|X|}
+\hline
+\textbf{Komponen} & \textbf{Pin ESP32} & \textbf{Keterangan}\\\hline
+Encoder Channel A (C1, kuning) & GPIO 32 & \texttt{INPUT\_PULLUP}, interrupt \texttt{RISING}\\\hline
+Encoder Channel B (C2, hijau) & GPIO 33 & \texttt{INPUT\_PULLUP}, dibaca di dalam ISR\\\hline
+Encoder VCC (biru) & 3.3V--5V & Daya sensor encoder (tegangan yang kami pakai tidak diketahui)\\\hline
+Encoder GND (hitam) & GND & Ground bersama\\\hline
+Motor M1 (merah), M2 (putih) & tidak dihubungkan & Motor diputar dengan tangan\\\hline
+\end{tabularx}
+\caption{Pemetaan pin Percobaan 2 (menurut modul).}
+\end{table}
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Merakit encoder pada papan (Gambar~\ref{fig:p2rangk}). Kabel kuning dan hijau terlihat masuk ke dua terminal yang bersebelahan. Tegangan VCC yang dipakai tidak diketahui.
+  \item Mengunggah kode (Gambar~\ref{fig:p2up}) dan membuka Serial Monitor.
+  \item Memutar motor dengan tangan ke satu arah lalu ke arah lain, dan mengamati \emph{Total Pulsa}, \emph{Delta}, dan \emph{Arah} (Gambar~\ref{fig:p2ccw} dan \ref{fig:p2cw}).
+  \item Memutar dengan kecepatan berbeda dan mengamati \emph{Delta}. Hanya dua pengambilan yang terdokumentasi, yaitu satu per arah putar; keduanya tidak dibuat sebagai pasangan ``pelan'' dan ``cepat''.
+  \item Menukar kabel Channel A dan B tanpa mengubah kode dan mengamati arah. Langkah ini dilakukan menurut keterangan praktikan, tetapi tidak terdokumentasi.
+\end{enumerate}
+
+\fotosatu{0.6}{p2_wiring.jpg}{Percobaan 2: rangkaian encoder dan motor (13.06 WIB, USB belum terpasang).}{fig:p2rangk}
+\fotosatu{0.9}{p2_upload.png}{Percobaan 2: unggahan berhasil (13.06 WIB): \texttt{Wrote 268656 bytes}, 13,59 s.}{fig:p2up}
+\fotosatu{0.95}{p2_ccw.png}{Percobaan 2: Serial Monitor saat motor diputar ke satu arah (13.08 WIB): \emph{Total Pulsa} turun dan arah terbaca \texttt{Mundur (CCW)}.}{fig:p2ccw}
+\fotosatu{0.95}{p2_cw.png}{Percobaan 2: Serial Monitor saat motor diputar ke arah sebaliknya (13.10 WIB): \emph{Total Pulsa} naik dan arah terbaca \texttt{Maju (CW)}. Awal gerakan terpotong di atas layar.}{fig:p2cw}
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 3 -- Timer Interrupt}
+Percobaan ini hanya memakai LED \emph{on board} pada GPIO 2 dan kabel USB.
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Menjalankan \emph{Build} dengan \texttt{loopDenganTimerInterrupt()} aktif dan \texttt{loopDenganDelay()} dikomentari (Gambar~\ref{fig:p3build}), mengunggah, dan membuka Serial Monitor. Gambar~\ref{fig:p3board} menunjukkan papan saat berjalan. Nilai \emph{Timestamp} yang tercetak terlihat pada Gambar~\ref{fig:p3timer}.
+  \item Mengunggah dengan \texttt{loopDenganDelay()}. Hasil yang terdokumentasi bukan mode \texttt{delay(500)} murni: pada tangkapan layar editor, pemanggilan \texttt{loopDenganTimerInterrupt()} \emph{dan} \texttt{loopDenganDelay()} sama-sama aktif, sehingga hasilnya adalah mode campuran (Gambar~\ref{fig:p3campur}). Pengamatan mode \texttt{delay(500)} murni dilakukan menurut keterangan praktikan, tetapi tidak terdokumentasi.
+\end{enumerate}
+
+\fotosatu{0.9}{p3_build.png}{Percobaan 3: hasil \emph{build} (13.11 WIB): \emph{SUCCESS} 13,39 s, Flash 272709 byte. Pada \texttt{loop()}, \texttt{loopDenganTimerInterrupt()} aktif dan \texttt{loopDenganDelay()} dikomentari.}{fig:p3build}
+\fotosatu{0.6}{p3_board.jpg}{Percobaan 3: papan dengan USB terpasang (13.14 WIB). OLED masih terpasang tetapi tidak dipakai pada percobaan ini.}{fig:p3board}
+\fotosatu{0.95}{p3_timer.png}{Percobaan 3: Serial Monitor mode timer interrupt (13.14 WIB).}{fig:p3timer}
+\fotosatu{0.95}{p3_campur.png}{Percobaan 3: \emph{run} kedua (13.16 WIB). Editor menunjukkan kedua fungsi aktif sekaligus pada \texttt{loop()}; Serial Monitor menampilkan baris \texttt{Timer Interupt} dan \texttt{Delay biasa} berselang-seling.}{fig:p3campur}
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 4 -- Watchdog Timer}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|c|X|}
+\hline
+\textbf{Komponen} & \textbf{Pin ESP32} & \textbf{Keterangan}\\\hline
+Pushbutton & GPIO 27 & Satu kaki ke GPIO 27, kaki lain ke GND (\texttt{INPUT\_PULLUP}), dibaca secara \emph{polling}\\\hline
+OLED SDA & GPIO 21 & Bus I2C\\\hline
+OLED SCK (SCL) & GPIO 22 & Bus I2C\\\hline
+OLED VCC / GND & 3.3V / GND & Daya OLED\\\hline
+\end{tabularx}
+\caption{Pemetaan pin Percobaan 4 (menurut modul).}
+\end{table}
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Merakit rangkaian dari awal (keterangan praktikan; tidak ada foto rangkaian Percobaan 4).
+  \item Menjalankan \emph{Build} (Gambar~\ref{fig:p4build}), mengunggah, dan membuka Serial Monitor. Pesan awal terlihat pada Gambar~\ref{fig:p4boot}. Pengamatan animasi dan nilai \emph{Timeout} pada OLED tidak diingat dan tidak terdokumentasi.
+  \item Menekan tombol sebelum timeout dan mengamati program tetap berjalan. Langkah ini tidak diingat dan tidak terdokumentasi (pesan \texttt{Tombol ditekan -> watchdog di-reset manual} tidak ada pada tangkapan layar kami).
+  \item Tidak menekan tombol sampai timeout. Pesan watchdog dan proses reset terlihat pada Gambar~\ref{fig:p4t1}, \ref{fig:p4t2}, dan \ref{fig:p4reb}.
+\end{enumerate}
+
+\fotosatu{0.9}{p4_build.png}{Percobaan 4: hasil \emph{build} (13.18 WIB): \emph{SUCCESS} 13,99 s, Flash 297917 byte.}{fig:p4build}
+\fotosatu{0.95}{p4_boot.png}{Percobaan 4: Serial Monitor sesudah boot (13.20 WIB): \texttt{rst:0x1 (POWERON\_RESET)}, \texttt{Watchdog aktif}, lalu baris \texttt{loop() berjalan, menunggu tombol...}.}{fig:p4boot}
+\fotosatu{0.95}{p4_trigger1.png}{Percobaan 4: pesan watchdog pertama (13.20 WIB): \texttt{E (10820) task\_wdt: Task watchdog got triggered}, task \texttt{loopTask (CPU 1)} tidak me-reset watchdog, lalu \texttt{Aborting.}.}{fig:p4t1}
+\fotosatu{0.95}{p4_trigger2.png}{Percobaan 4: kejadian kedua (13.22 WIB): \texttt{E (10844) task\_wdt: ...} dengan isi yang sama dan \texttt{Backtrace} bertanda \texttt{CORRUPTED}. Sisi kiri teks terpotong pada tangkapan layar.}{fig:p4t2}
+\fotosatu{0.95}{p4_reboot.png}{Percobaan 4: sesudah \texttt{abort()} (13.25 WIB): \texttt{Rebooting...}, \texttt{rst:0xc (SW\_CPU\_RESET)}, \texttt{Watchdog aktif}, dan program berjalan lagi.}{fig:p4reb}
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 5 -- Multitasking dengan FreeRTOS}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|c|X|}
+\hline
+\textbf{Komponen} & \textbf{Pin ESP32} & \textbf{Keterangan}\\\hline
+OLED SDA & GPIO 21 & Bus I2C\\\hline
+OLED SCK (SCL) & GPIO 22 & Bus I2C\\\hline
+OLED VCC / GND & 3.3V / GND & Daya OLED\\\hline
+\end{tabularx}
+\caption{Pemetaan pin Percobaan 5 (menurut modul).}
+\end{table}
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Menjalankan \emph{Build} mode multitasking (makro \texttt{TANPA\_MULTITASKING} tidak aktif; Gambar~\ref{fig:p5build}). Tangkapan layar unggahan tidak ada. Papan dan OLED saat awal terlihat pada Gambar~\ref{fig:p5oled1}; selang antar-frame (\texttt{delta}) pada Gambar~\ref{fig:p5ma} dan \ref{fig:p5mb}.
+  \item Mengaktifkan \texttt{TANPA\_MULTITASKING}, mengunggah, dan mengamati \texttt{delta} serta OLED (Gambar~\ref{fig:p5tanpa} dan \ref{fig:p5oled3}).
+\end{enumerate}
+
+\fotosatu{0.9}{p5_build.png}{Percobaan 5: hasil \emph{build} (13.27 WIB): \emph{SUCCESS} 14,15 s, Flash 304385 byte. Blok \texttt{\#ifdef TANPA\_MULTITASKING} tampak redup (tidak aktif).}{fig:p5build}
+\fotodua{p5_oled_putih.jpg}{p5_oled_terbalik.jpg}{Percobaan 5, mode multitasking: OLED putih penuh tanpa isi (kiri, 13.28 WIB) dan OLED dengan warna terbalik serta tampilan tercermin atas-bawah (kanan, 13.29 WIB).}{fig:p5oled1}{}
+\fotosatu{0.95}{p5_multi_a.png}{Percobaan 5, mode multitasking: Serial Monitor (13.28 WIB), nilai \texttt{[OLED] delta}.}{fig:p5ma}
+\fotosatu{0.95}{p5_multi_b.png}{Percobaan 5, mode multitasking: lanjutan Serial Monitor (13.29 WIB).}{fig:p5mb}
+\fotosatu{0.95}{p5_tanpa.png}{Percobaan 5, mode tanpa multitasking (13.35 WIB): blok \texttt{TANPA\_MULTITASKING} aktif; \texttt{delta} sekitar 3,6 detik.}{fig:p5tanpa}
+\fotosatu{0.48}{p5_oled_normal.jpg}{Percobaan 5, mode tanpa multitasking: OLED pada 13.36 WIB menampilkan \texttt{result random: -81.3} dan \texttt{delta: 3656 ms}. Terlihat kolom piksel liar di tepi kanan layar.}{fig:p5oled3}
+
+%=====================================================================
+\section{Analisis Hasil Percobaan}
+Pada bagian ini kami memisahkan tiga jenis pernyataan: \textbf{(a)} yang terlihat langsung pada bukti, \textbf{(b)} yang dihitung dari angka pada bukti, dan \textbf{(c)} yang berasal dari pembacaan kode atau teori dan tidak kami ukur. Data dari Kelompok 26 dipakai hanya sebagai pembanding, diberi label \emph{bukan data kelompok kami}, dan dimuat pada Lampiran (Gambar~\ref{fig:k26p1}--\ref{fig:k26p5}).
+
+\subsection{Percobaan 1 -- External Interrupt pada Kondisi Sistem Hang}
+\paragraph{(a) Terlihat.} Tidak ada Serial Monitor, video, atau foto saat tombol ditekan, dan tidak ada bukti sesudah unggahan kedua dengan \texttt{simulateHang()} aktif. Yang tersedia adalah tiga foto OLED dengan program normal (Gambar~\ref{fig:p1oled} dan \ref{fig:p1oledc}). Pada foto ini roda terlihat tampil, tetapi disertai piksel liar, tulisan \emph{Waktu} yang rusak, dan lingkaran yang terputus.
+
+\paragraph{(b) Dihitung.} Menurut kode modul, \emph{Waktu} adalah hasil \texttt{millis()} sejak boot, sehingga nilainya hanya dapat naik selama tidak ada reset. Nilai pada foto adalah sekitar 15 ribu (13.00.10 WIB), 4xxx (13.00.54 WIB), dan 2896 (13.02.14 WIB). Nilai turun dari foto pertama ke kedua, dan nilai 2896 pada foto ketiga lebih kecil daripada nilai foto kedua padahal jaraknya sekitar 80 detik (program yang tidak pernah reset akan menunjukkan nilai di atas 80 ribu). Maka paling sedikit terjadi satu boot ulang di antara foto pertama dan kedua, dan satu lagi di antara foto kedua dan ketiga. Penyebab tiap boot ulang tidak terlihat pada foto. Menurut keterangan praktikan, boot ulang itu akibat penekanan tombol; keterangan ini tidak dapat dibuktikan dari foto.
+
+\paragraph{(c) Dari kode dan teori.} Pada kode modul, ISR tombol memanggil \texttt{esp\_restart()} secara langsung. Sebuah interrupt dilayani oleh perangkat keras di luar penjadwalan task, sehingga ISR tetap berjalan walaupun \texttt{loop()} terjebak di \texttt{while(true)} pada \texttt{simulateHang()}. Itulah alasan tombol dapat dipakai sebagai \emph{manual recovery}. Pemulihan di sini bersifat manual: pada konfigurasi bawaan Arduino-ESP32 2.0.14 yang kami baca, \texttt{loopTask} tidak didaftarkan ke Task Watchdog, sehingga \texttt{while(true)} di \texttt{loop()} tidak memicu reset otomatis. Karena itu hang pada Percobaan 1 baru berakhir bila ada orang yang menekan tombol. Ini kontras dengan Percobaan 4, tempat tugas ini diambil alih watchdog.
+
+\paragraph{Dari Kelompok 26 (bukan data kami).} Serial Monitor mereka menampilkan \texttt{loop() berjalan normal...} empat kali lalu \texttt{rst:0xc (SW\_CPU\_RESET)} (Gambar~\ref{fig:k26p1}). Kode pada editor mereka memiliki \texttt{simulateHang()} yang dikomentari, jadi tangkapan itu berasal dari mode normal. Hasil ini konsisten dengan restart perangkat lunak oleh \texttt{esp\_restart()}, tetapi tidak membedakan penyebab reset secara pasti, dan kami tidak menarik kesimpulan lebih jauh.
+
+\paragraph{Gangguan pada OLED.} Foto Percobaan 1 menunjukkan tampilan OLED yang bergangguan. Menurut keterangan praktikan, ada kabel ke OLED yang kontaknya kurang baik; kabel yang mana tidak diingat, dan tidak ada foto yang mendokumentasikannya. Kami menduga kontak kabel I2C yang kurang baik sebagai penyebab (keyakinan sedang), tetapi dugaan ini belum diuji. Penyebab lain yang tidak dapat kami singkirkan adalah catu daya atau ketidaksesuaian jenis pengendali layar. Gangguan ini membuat foto OLED kurang bersih sebagai bukti, dan karena Percobaan 1 tidak memiliki Serial Monitor atau video, pernyataan bagian (c) di atas bersandar pada pembacaan kode, bukan pada pengamatan yang terdokumentasi.
+
+\paragraph{Ketidakcocokan log \emph{build} dan unggahan.} Log \emph{build} pertama (Gambar~\ref{fig:p1build}) menyebut Flash 356904 byte, sedangkan unggahan yang berhasil menulis 298864 byte (Gambar~\ref{fig:p1bu1}). Kedua angka berasal dari alat yang melaporkan ukuran berbeda sehingga tidak dapat dibandingkan satu-satu, tetapi selisihnya sekitar 58 ribu byte dan versi \texttt{esptool} pada log itu (v5.4.0) berbeda dengan log percobaan berikutnya (v4.5.1). Kami menduga \emph{build} pertama memakai konfigurasi platform lain sebelum \texttt{platformio.ini} diganti, sehingga firmware yang diunggah bukan hasil \emph{build} tersebut. Dugaan ini sesuai dengan cerita praktikan tentang pergantian \texttt{platformio.ini} (keyakinan sedang), tetapi tidak terdokumentasi. Selisih 96 byte antara dua unggahan (298864 dan 298960 byte) menunjukkan isi program berbeda; kami menduga itu adalah pengaktifan \texttt{simulateHang()}, namun yang terlihat hanya angkanya.
+
+\subsection{Percobaan 2 -- Decoding Quadrature Encoder}
+\paragraph{(a) Terlihat.} Saat diputar ke satu arah, \emph{Total Pulsa} turun dari 136 ke 42 dengan \emph{Delta} negatif dan arah \texttt{Mundur (CCW)} (Gambar~\ref{fig:p2ccw}). Saat diputar ke arah sebaliknya, \emph{Total Pulsa} naik sampai 282 dengan \emph{Delta} positif dan arah \texttt{Maju (CW)} (Gambar~\ref{fig:p2cw}). Setelah motor berhenti, \emph{Delta} menjadi 0 dan arah \texttt{Diam}.
+
+\paragraph{(b) Dihitung.} Pada kedua tangkapan layar, setiap baris memenuhi \emph{Total}$_n$ = \emph{Total}$_{n-1}$ + \emph{Delta}$_n$ (5 transisi pada arah CCW dan 9 transisi pada arah CW), sehingga filter \texttt{>600} pada kode tidak pernah aktif. Pada arah CCW terlihat selisih total $-94$ hitungan dalam lima interval (0,5 detik) dengan \emph{Delta} terbesar $-36$ per 100 ms, atau sekitar 360 hitungan per detik. Pada arah CW \emph{Delta} terbesar adalah 34 per 100 ms (sekitar 340 hitungan per detik). Besaran RPM tidak kami hitung karena jumlah pulsa per putaran dan rasio gearbox tidak diketahui. Perhatikan juga bahwa \emph{Delta} ini hasil memutar dengan tangan, sehingga angkanya tidak dapat dibandingkan antar-kelompok.
+
+\paragraph{(c) Dari kode dan teori.} ISR dipasang pada tepi naik Channel A saja; di dalam ISR, level Channel B dibaca. Pada encoder quadrature, kedua kanal bergeser fase 90 derajat, sehingga level B pada saat tepi naik A bergantung pada arah putar: satu level berarti maju dan level lain berarti mundur. Pencacahan hanya pada satu tepi dari satu kanal menghasilkan satu hitungan per siklus Channel A. \emph{Delta} yang dicetak tiap 100 ms berbanding lurus dengan kecepatan putar. Bila kabel A dan B ditukar tanpa mengubah kode, kami mengharapkan arah terbaca terbalik karena peran kedua kanal tertukar. Percobaan penukaran ini dilakukan menurut keterangan praktikan, tetapi tidak terdokumentasi, sehingga harapan tersebut tidak dapat kami buktikan dengan data.
+
+\paragraph{Dari Kelompok 26 (bukan data kami).} Tangkapan layar mereka (Gambar~\ref{fig:k26p2a}--\ref{fig:k26p2b}) menunjukkan pola yang sama: arah maju total naik dari 13 ke 126, arah mundur dari 67 ke $-13$, putaran cepat mundur dari $-16$ ke $-250$ dengan \emph{Delta} terbesar $-38$, dan putaran cepat maju dari $-250$ ke $-62$ dengan \emph{Delta} terbesar 34. Semua penjumlahan \emph{Total} dan \emph{Delta} pada tangkapan mereka konsisten. Hasil mereka mendukung bahwa logika arah bekerja, dan juga bahwa besar \emph{Delta} bergantung pada kecepatan tangan.
+
+\subsection{Percobaan 3 -- Timer Interrupt}\label{sub:a3}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|X|c|c|c|c|c|}
+\hline
+\textbf{Mode} & \textbf{n} & \textbf{Min (ms)} & \textbf{Maks (ms)} & \textbf{Rata-rata (ms)} & \textbf{Simpangan baku (ms)}\\\hline
+Timer interrupt & 7 & 474 & 527 & 502,1 & 19,9\\\hline
+\texttt{delay(500)} murni & \multicolumn{5}{c|}{tidak terdokumentasi}\\\hline
+Campuran (kedua fungsi aktif), baris \texttt{Timer Interupt} & 7 & 546 & 636 & 575,6 & 29,3\\\hline
+\end{tabularx}
+\caption{Selang antar-pencetakan pada Percobaan 3, dihitung dari angka pada Gambar~\ref{fig:p3timer} dan \ref{fig:p3campur}.}\label{tab:p3}
+\end{table}
+
+\paragraph{(a) Terlihat.} Pada mode timer interrupt, angka yang tercetak adalah 546, 521, 474, 511, 502, 501, 479, dan 527 ms (Gambar~\ref{fig:p3timer}). Pada \emph{run} kedua, yang merupakan mode campuran, baris \texttt{Timer Interupt} bernilai 553, 578, 574, 546, 636, 565, dan 577 ms, sedangkan baris \texttt{Delay biasa} selalu 0 ms (Gambar~\ref{fig:p3campur}).
+
+\paragraph{(b) Dihitung.} Nilai pertama pada mode timer (546 ms) dibuang dari statistik karena merupakan waktu sejak boot (\texttt{prev\_t} awal bernilai 0), bukan selang antar-pencetakan. Dari tujuh selang sisanya diperoleh rentang 474--527 ms, rata-rata 502,1 ms, dan simpangan baku 19,9 ms, atau mendekati nilai ideal 500 ms. Pada mode campuran, tujuh selang berada pada 546--636 ms dengan rata-rata 575,6 ms, lebih besar dari 500 ms pada seluruh sampel.
+
+\paragraph{(c) Dari kode dan teori.} Hardware timer dikonfigurasi dengan prescaler 80 dan alarm 500000 tick (1 tick = 1 $\mu$s) dengan \emph{autoreload}, sehingga ISR mengeset \texttt{toggleFlag} dengan periode tetap 500 ms. Yang bervariasi adalah saat \texttt{loop()} melihat flag itu. Kode membaca \texttt{t = millis()} di awal tiap putaran dan satu putaran berisi \texttt{doHeavyWork()}, sehingga selang yang tercetak adalah selisih waktu awal putaran saat flag terdeteksi. Penyimpangan 474--527 ms kami duga berasal dari panjang \texttt{doHeavyWork()} yang acak, sedangkan rata-rata mendekati 500 ms karena periode timernya sendiri tetap; ini penjelasan dari pembacaan kode yang sesuai dengan angka di atas, tidak diukur terpisah. Pada mode campuran, tiap putaran berisi dua kali \texttt{doHeavyWork()} ditambah \texttt{delay(500)}, sehingga periode putaran lebih dari 500 ms; dari selisih (periode $-$ 500)/2, satu panggilan \texttt{doHeavyWork()} diperkirakan sekitar 23--68 ms (hitungan kasar, mengabaikan waktu pencetakan). Baris \texttt{Delay biasa} yang selalu 0 ms adalah artefak mode campuran: cabang timer sudah mengisi \texttt{prev\_t = t} pada putaran yang sama sebelum cabang \emph{delay} mencetak \texttt{t - prev\_t}. Karena itu angka 0 tersebut bukan hasil pengukuran mode \emph{delay}. Untuk mode \texttt{delay(500)} murni, kami hanya dapat menyatakan dari pembacaan kode bahwa periode putarannya akan sama dengan 500 ms ditambah waktu \texttt{doHeavyWork()} dan pencetakan, jadi selalu lebih besar dari 500 ms dan bertambah bila pekerjaannya bertambah; ini belum diukur.
+
+\paragraph{Dari Kelompok 26 (bukan data kami).} Enam selang mereka berada pada 470--534 ms dengan rata-rata 500,5 ms (Gambar~\ref{fig:k26p3}); baris pertama 566 ms merupakan waktu sejak boot. Ini sejalan dengan hasil kami pada mode timer.
+
+\subsection{Percobaan 4 -- Watchdog Timer}\label{sub:a4}
+\paragraph{(a) Terlihat.} Setelah boot, \texttt{loop() berjalan, menunggu tombol...} tercetak berulang (Gambar~\ref{fig:p4boot}). Lalu muncul \texttt{E (10820) task\_wdt: Task watchdog got triggered} dengan \texttt{loopTask (CPU 1)} sebagai task yang tidak me-reset watchdog, \texttt{CPU 0: IDLE} dan \texttt{CPU 1: IDLE} sebagai task yang sedang berjalan, kemudian \texttt{Aborting.} dan \texttt{abort() was called at PC 0x400dc39d on core 0} (Gambar~\ref{fig:p4t1}). Pada kejadian kedua stempel waktunya \texttt{10844} (Gambar~\ref{fig:p4t2}). Rantai berikutnya adalah \texttt{Rebooting...}, \texttt{rst:0xc (SW\_CPU\_RESET)}, dan program mulai lagi dengan \texttt{Watchdog aktif} (Gambar~\ref{fig:p4reb}). Baris \texttt{loop() berjalan} tercetak sampai tepat sebelum pesan watchdog, sehingga \texttt{loop()} tidak hang; ia hanya tidak memanggil \texttt{esp\_task\_wdt\_reset()} karena tombol tidak ditekan.
+
+\paragraph{(c) Dari kode dan teori.} \texttt{esp\_task\_wdt\_init(5, true)} menetapkan batas waktu 5 detik dan memilih reset (\emph{panic}) saat batas terlampaui. \texttt{esp\_task\_wdt\_add(NULL)} mendaftarkan task yang sedang berjalan (\texttt{loopTask}) agar diawasi. \texttt{esp\_task\_wdt\_reset()} dipanggil bila tombol ditekan dan menjadi satu-satunya jalur \emph{feed} pada kode modul. Bila tidak dipanggil dalam batas waktu, interrupt watchdog mencetak daftar task yang terlambat, lalu \texttt{abort()} memicu \emph{panic handler} dan sistem reboot, sesuai dengan rantai pada bagian (a). Nilai \emph{Timeout} pada OLED bukan nilai watchdog sebenarnya: pada kode, itu adalah variabel \texttt{downcounter} yang dikurangi 0,03 tiap frame dan dikembalikan ke 5 saat tombol ditekan, sehingga angka di layar tidak mengukur sisa waktu watchdog. Keuntungan watchdog dibanding tombol darurat Percobaan 1: watchdog memulihkan sistem tanpa campur tangan manusia, sedangkan tombol darurat membutuhkan orang yang menyadari hang dan menekan tombol.
+
+\paragraph{Pertanyaan terbuka: stempel 10,8 detik.} Batas waktu yang dikonfigurasi adalah 5 detik, tetapi stempel pada kedua pesan watchdog adalah 10820 dan 10844 ms. Stempel pada log ini adalah milidetik sejak boot, dan kedua kejadian (dari dua boot yang berbeda) hanya berselisih 24 ms, sehingga bukan akibat penekanan tombol oleh manusia. Kami sudah membaca kode sumber \texttt{task\_wdt.c} ESP-IDF v4.4.6 dan tidak menemukan penjelasan yang membuat batas 5 detik berubah menjadi sekitar 10,8 detik. Kami juga tidak mengingat berapa lama waktu nyata sampai reset. Karena itu kami \textbf{tidak menyatakan penyebabnya}: selisih ini kami catat sebagai pertanyaan yang belum terjawab. Satu kemungkinan yang belum kami uji adalah bahwa stempel pada log tidak sama dengan waktu nyata.
+
+\paragraph{Dari Kelompok 26 (bukan data kami).} Tangkapan layar mereka (Gambar~\ref{fig:k26p4}) menampilkan \texttt{Rebooting...}, \texttt{rst:0xc (SW\_CPU\_RESET)}, \texttt{Watchdog aktif}, dan baris \texttt{loop()} berulang; tangkapan itu tidak memuat baris \texttt{task\_wdt}, sehingga stempel waktunya tidak dapat kami banding. Kode di editor mereka memuat \texttt{esp\_task\_wdt\_reset()} dan pesan \texttt{Tombol ditekan -> watchdog di-reset manual}, yang sama dengan modul.
+
+\subsection{Percobaan 5 -- Multitasking dengan FreeRTOS}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|X|c|c|c|c|c|}
+\hline
+\textbf{Mode} & \textbf{n} & \textbf{Min (ms)} & \textbf{Maks (ms)} & \textbf{Rata-rata (ms)} & \textbf{Simpangan baku (ms)}\\\hline
+Multitasking (2 task) & 28 & 82 & 103 & 88,2 & 5,5\\\hline
+Tanpa multitasking & 4 & 3652 & 3666 & 3660,3 & 6,2\\\hline
+\end{tabularx}
+\caption{Nilai \texttt{delta} antar-frame OLED pada Percobaan 5, dihitung dari Gambar~\ref{fig:p5ma}, \ref{fig:p5mb}, dan \ref{fig:p5tanpa}. Baris pertama tiap tampilan (bernilai 1 ms atau 0 ms) dibuang karena bukan selang antar-frame.}\label{tab:p5}
+\end{table}
+
+\paragraph{(a) Terlihat.} Pada mode multitasking, \texttt{delta} berkisar di sekitar 82--103 ms (Gambar~\ref{fig:p5ma} dan \ref{fig:p5mb}). Pada mode tanpa multitasking, \texttt{delta} sekitar 3652--3666 ms, dan OLED menunjukkan \texttt{delta: 3656 ms} yang berada dalam rentang Serial Monitor (Gambar~\ref{fig:p5tanpa} dan \ref{fig:p5oled3}). Tidak ada pesan \texttt{task\_wdt} pada baris yang terlihat.
+
+\paragraph{(b) Dihitung.} Rata-rata \texttt{delta} tanpa multitasking adalah sekitar 41,5 kali rata-rata dengan multitasking. Kecepatan animasi roda yang dihitung dari \texttt{delta} tersebut: satu putaran penuh memerlukan sekitar 63 frame ($2\pi/0{,}1$), yaitu sekitar 5,5 detik pada mode multitasking dan sekitar 230 detik pada mode tanpa multitasking. Sebaran sempit pada mode tanpa multitasking (14 ms dari 3660 ms, sekitar 0,4\%) menunjukkan bahwa satu panggilan \texttt{heavyMathOnce()} hampir selalu memakan waktu yang sama.
+
+\paragraph{(c) Dari kode dan teori.} Pada mode multitasking, \texttt{OledAnim} berjalan di core 1 dengan \texttt{vTaskDelay(15)}, sedangkan \texttt{HeavyMath} berjalan di core 0 dengan \texttt{vTaskDelay(1)}. Karena kedua task berada pada core berbeda, komputasi berat tidak menahan penggambaran frame, dan \texttt{delay} berbasis \texttt{vTaskDelay} memberi kesempatan task lain, termasuk task IDLE, untuk berjalan. Pemberian giliran itu juga menjelaskan mengapa Task Watchdog (yang pada konfigurasi bawaan memeriksa task IDLE di core 0) tidak terpicu meskipun \texttt{HeavyMath} sibuk. Hasil komputasi dikirim lewat queue berkapasitas satu dengan \texttt{xQueueOverwrite}, sehingga \texttt{OledAnim} selalu membaca nilai terbaru tanpa menunggu dan tanpa antrean menumpuk. Pada mode tanpa multitasking, satu putaran \texttt{loop()} berisi \texttt{oledFrame()}, \texttt{delay(15)}, lalu \texttt{heavyMathOnce()}; satu frame OLED harus menunggu selesainya komputasi, sehingga \texttt{delta} menjadi sama dengan lamanya komputasi (sekitar 3,6 detik). Satu frame multitasking sebesar 88 ms terdiri atas 15 ms \texttt{vTaskDelay} ditambah sekitar 73 ms untuk menggambar, mengirim lewat I2C, dan mencetak; 73 ms ini adalah selisih hitungan, bukan hasil pengukuran terpisah.
+
+\paragraph{Perbandingan dengan Kelompok 26 (bukan data kami).} Pada mode multitasking, 13 selang mereka berada pada 82--84 ms dengan rata-rata 82,5 ms; pada mode tanpa multitasking, mereka mencetak 0, 3660, dan 3659 ms (Gambar~\ref{fig:k26p5}). Hasil tanpa multitasking sama dengan hasil kami. Pada mode multitasking, rata-rata kami lebih besar dan lebih menyebar: 10 dari 28 sampel kami bernilai 90 ms atau lebih, sedangkan semua sampel mereka paling besar 84 ms. Penyebabnya tidak kami ketahui. Satu dugaan (keyakinan rendah) adalah gangguan bus I2C yang membuat sebagian pengiriman frame lebih lama, sejalan dengan gangguan OLED yang kami lihat; dugaan ini belum diuji, dan perbedaan jumlah sampel (28 berbanding 13) atau perbedaan komputasi acak juga dapat berperan. Karena foto OLED Kelompok 26 tidak tersedia, kami tidak menyatakan layar mereka bersih.
+
+\paragraph{Gangguan pada OLED.} Pada mode multitasking, OLED pernah tampil putih penuh dan pernah tampil berwarna terbalik serta tercermin (Gambar~\ref{fig:p5oled1}), padahal Serial Monitor tetap mencetak \texttt{delta} normal. Pencetakan \texttt{delta} tidak bergantung pada keberhasilan pengiriman ke layar, sehingga Serial Monitor tidak membuktikan bahwa layarnya baik. Menurut pembacaan kode, program tidak pernah mengirim perintah untuk membalik warna, mencerminkan layar, atau menyalakan semua piksel. Kami menduga byte data yang terganggu pada jalur I2C terbaca oleh pengendali layar sebagai perintah (keyakinan sedang), sejalan dengan keterangan praktikan bahwa ada kabel OLED yang kontaknya kurang baik. Foto OLED yang normal pada 13.36 WIB (Gambar~\ref{fig:p5oled3}) hanyalah pengamatan pada saat itu; kami tidak tahu apakah kabel dipasang ulang sebelumnya, sehingga foto itu bukan bukti sebelum dan sesudah perbaikan. Tepi kanan layar pada foto itu masih memperlihatkan kolom piksel liar. Ketidaksesuaian jenis pengendali layar (misalnya SSD1306 dan SH1106) dapat menimbulkan gejala serupa pada tepi layar; hal ini tidak kami periksa (keyakinan rendah).
+
+\subsection{Perbandingan Antar-Mekanisme}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|X|X|X|}
+\hline
+\textbf{Mekanisme} & \textbf{Masalah yang dijawab} & \textbf{Yang terlihat pada percobaan kami} & \textbf{Batasan}\\\hline
+External interrupt & Merespons kejadian luar segera, tanpa menunggu \texttt{loop()} & Arah encoder terbaca dari ISR (P2); restart tombol pada P1 tidak terdokumentasi langsung & ISR harus pendek; data bersama perlu \texttt{volatile} dan \emph{critical section}\\\hline
+Timer interrupt & Kejadian periodik dengan periode tetap & Mean 502,1 ms dari target 500 ms (P3) & Deteksi flag di \texttt{loop()} tetap terkena variasi pekerjaan (simpangan baku 19,9 ms)\\\hline
+Watchdog & Memulihkan sistem yang berhenti bekerja & Pesan \texttt{task\_wdt}, \texttt{abort()}, dan reboot (P4) & Hanya memeriksa task yang didaftarkan; stempel 10,8 detik belum dapat dijelaskan\\\hline
+Multitasking & Beberapa pekerjaan berjalan tanpa saling menahan & \texttt{delta} 88,2 ms berbanding 3660,3 ms (P5) & Komunikasi antar-task perlu queue atau sinkronisasi lain\\\hline
+\end{tabularx}
+\caption{Ringkasan keempat mekanisme berdasarkan hasil kami.}
+\end{table}
+
+%=====================================================================
+\section{Hasil Tugas Modul}
+Tugas modul meminta satu contoh sistem yang membutuhkan interrupt, watchdog, dan multitasking beserta simulasinya. Kami memilih \textbf{pengendali konveyor}: sebuah motor konveyor yang kecepatannya diatur dengan potensiometer, dilengkapi tombol darurat (E-STOP), tombol START, dan layar status. Sistem ini membutuhkan ketiga mekanisme sekaligus. Tombol darurat harus mematikan motor secepat mungkin dan tidak boleh bergantung pada tugas lain yang mungkin macet (interrupt). Bila program kontrol macet, motor tidak boleh berjalan terus tanpa pengawasan (watchdog). Kontrol motor yang periodik tidak boleh tertunda oleh pembaruan layar (multitasking).
+
+\paragraph{Cakupan dan batas.} Sistem ini hanya dijalankan pada simulator Wokwi. Kode belum dikompilasi dengan PlatformIO untuk ESP32 asli. Kami menyimpulkan perilaku logikanya dari simulasi, bukan perilaku papan sebenarnya.
+
+\subsection{Rancangan}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|c|X|}
+\hline
+\textbf{Komponen} & \textbf{Pin ESP32} & \textbf{Peran}\\\hline
+OLED SSD1306 (SDA/SCL) & GPIO 21 / 22 & Menampilkan status (U8g2, I2C alamat 0x3C)\\\hline
+Potensiometer & GPIO 34 & \emph{Setpoint} kecepatan 0--100\%\\\hline
+Tombol E-STOP & GPIO 27 & Interrupt \texttt{FALLING}\\\hline
+Tombol START & GPIO 14 & Dibaca \emph{polling}; keluar dari E-STOP dan menjalankan motor\\\hline
+Tombol HANG & GPIO 26 & Simulasi task kontrol macet (\emph{polling})\\\hline
+LED hijau (EN) & GPIO 25 & Motor diizinkan berputar\\\hline
+LED biru (PWM) & GPIO 33 & Kecepatan motor (PWM)\\\hline
+LED merah (ALARM) & GPIO 32 & E-STOP aktif\\\hline
+\end{tabularx}
+\caption{Pemetaan pin Tugas Modul.}
+\end{table}
+
+\paragraph{Pembagian task.} \texttt{taskKontrol} (core 1, prioritas 2, periode 50 ms) membaca potensiometer dan tombol, menjalankan logika keadaan (STOP, RUN, E-STOP), mengatur PWM dan EN, mengirim status ke queue, lalu memberi makan watchdog. \texttt{taskTampilan} (core 0, prioritas 1, periode 200 ms) menerima status dari queue, menggambar OLED, dan mencetak log ke Serial Monitor.
+
+\paragraph{Interrupt.} ISR \texttt{isrEStop} (\texttt{IRAM\_ATTR}) langsung mematikan EN dan menyalakan ALARM di dalam ISR, bukan hanya mengeset flag, supaya motor tetap berhenti walaupun \texttt{taskKontrol} macet. Flag \texttt{eStopTerkunci} dan penghitung dilindungi \texttt{portMUX} karena dipakai bersama oleh ISR dan task.
+
+\paragraph{Watchdog.} \texttt{taskKontrol} didaftarkan ke Task Watchdog dengan batas 3 detik dan reset otomatis. \texttt{esp\_task\_wdt\_reset()} dipanggil di akhir tiap siklus kontrol, sehingga hanya siklus yang benar-benar selesai yang dianggap ``sehat''. Saat boot, keadaan selalu STOP dengan motor mati, dan alasan reset terakhir dicetak (misalnya \texttt{TASK\_WDT}).
+
+\paragraph{Queue.} Queue berkapasitas satu dengan \texttt{xQueueOverwrite} dipakai agar tampilan selalu menerima status terbaru dan task kontrol tidak pernah menunggu tampilan.
+
+\subsection{Kode Program}
+\lstinputlisting[language=C++, caption={Kode Tugas Modul (pengendali konveyor).}, label={lst:tm}]{src/tugas_modul.cpp}
+
+\subsection{Hasil Simulasi}
+Seluruh tangkapan layar berasal dari Wokwi dengan kode apa adanya (Gambar~\ref{fig:tmdiag}--\ref{fig:tmreb}). Kode berhasil dikompilasi di Wokwi tanpa galat.
+
+\fotosatu{0.8}{tm_diagram.png}{Diagram rangkaian Tugas Modul di Wokwi.}{fig:tmdiag}
+\fotosatu{0.8}{tm_stop.png}{Keadaan awal \texttt{STOP}: kecepatan 0\%, \texttt{kontrol=OK}, OLED menunjukkan keadaan STOP (teksnya kecil dan hanya terbaca sebagian).}{fig:tmstop}
+\fotosatu{0.7}{tm_latch.png}{E-STOP dari keadaan STOP: E-STOP tercatat dan \texttt{keadaan=E-STOP estop=1} bertahan walau tombol E-STOP dilepas, sampai START ditekan (\texttt{START ditekan -> RUN}).}{fig:tmlatch}
+\fotosatu{0.8}{tm_run.png}{Keadaan RUN: potensiometer digeser, kecepatan berubah dari 0\% ke 41\%, 95\%, lalu 73\%. LED hijau (EN) dan biru (PWM) menyala.}{fig:tmrun}
+\fotosatu{0.8}{tm_estop.png}{E-STOP saat RUN pada 73\%: muncul \texttt{E-STOP: motor sudah dimatikan oleh ISR}, lalu \texttt{keadaan=E-STOP kecepatan=0\%}; LED merah (ALARM) menyala dan LED hijau serta biru padam.}{fig:tmestop}
+\fotosatu{0.7}{tm_hang.png}{Tombol HANG ditekan: muncul \texttt{task kontrol sengaja macet (while(true))}; pada \texttt{t=119} status menjadi \texttt{kontrol=MACET} dan nilai \texttt{siklus} berhenti di 2354.}{fig:tmhang}
+\fotosatu{0.7}{tm_wdt.png}{Pesan watchdog di Wokwi: \texttt{task\_wdt: Task watchdog got triggered}, task \texttt{Kontrol (CPU 1)} tidak me-reset watchdog, \texttt{Aborting.}.}{fig:tmwdt}
+\fotosatu{0.7}{tm_reboot.png}{Sesudah reboot: \texttt{rst:0xc (SW\_CPU\_RESET)}, \texttt{Alasan reset terakhir: TASK\_WDT}, keadaan awal STOP, dan \texttt{siklus} mulai dari 1 lagi.}{fig:tmreb}
+
+\paragraph{Yang terlihat.} (1) Setelah E-STOP, keadaan E-STOP tertahan walau tombol dilepas dan baru berakhir setelah START ditekan (Gambar~\ref{fig:tmlatch}). (2) Pada RUN 73\%, E-STOP mematikan EN dan PWM dan menyalakan ALARM (Gambar~\ref{fig:tmestop}). (3) Setelah tombol HANG, \texttt{siklus} berhenti di 2354 dan status menjadi \texttt{MACET} (Gambar~\ref{fig:tmhang}). (4) Lalu watchdog memicu, board reboot, dan alasan reset tercetak \texttt{TASK\_WDT} (Gambar~\ref{fig:tmwdt} dan \ref{fig:tmreb}). Pada Gambar~\ref{fig:tmhang}, LED hijau dan biru tampak masih menyala saat task kontrol macet; setelah reboot semua LED padam dan keadaan kembali STOP.
+
+\paragraph{Batas simulasi.} (a) Wokwi bukan firmware PlatformIO \texttt{espressif32@6.5.0} pada papan sebenarnya: pesan watchdog di Wokwi memakai kata ``tasks/users'' dan \emph{ELF SHA256} 9 digit heksadesimal, sedangkan papan sebenarnya (data kami dan Kelompok 26) menampilkan ``tasks'' dan 16 digit; penyebab perbedaan tidak kami periksa. (b) Jam simulator tidak konsisten: stempel pesan watchdog (134807 ms) tidak cocok dengan nilai \texttt{t} sekitar 120 detik pada log, dan \texttt{t} tidak kembali ke 0 setelah reset. Karena itu kami tidak memakai simulasi ini untuk mengukur waktu; dari log, selang dari macet sampai reboot adalah beberapa detik pada skala \texttt{t}, kira-kira cocok dengan batas 3 detik, tetapi resolusi log hanya 1 detik. (c) Kecepatan padamnya ISR tidak dapat diukur dari log yang beresolusi 1 detik. (d) Teks pada OLED terlalu kecil untuk dibaca penuh. (e) Pesan boot pada Serial Monitor untuk boot \texttt{POWERON} awal tidak tertangkap; hanya tampilan OLED (\texttt{Reset: POWERON}) yang terlihat. (f) Menekan E-STOP saat task sedang macet tidak diuji.
+
+\subsection{Jawaban Pertanyaan Analisis}
+\begin{enumerate}[itemsep=4pt]
+  \item \textbf{Seberapa penting interrupt, watchdog, dan multitasking pada sistem, dan apa yang terjadi jika tidak diterapkan?}\\
+  \emph{Interrupt.} Pada simulasi kami, ISR mematikan EN dan menyalakan ALARM begitu tombol ditekan, dan keadaan E-STOP tertahan sampai START ditekan. Tanpa interrupt, E-STOP hanya dapat dibaca secara \emph{polling} di \texttt{taskKontrol}: waktu respons paling buruk sama dengan periode task (50 ms) dan, bila task macet, tombol darurat tidak akan berpengaruh sama sekali (dari pembacaan kode; tidak diuji). Dalam Percobaan 1 kami, interrupt juga menjadi satu-satunya jalur pemulihan manual ketika loop terjebak.\\
+  \emph{Watchdog.} Pada simulasi, ketika task kontrol dibuat macet, keluaran terakhir (EN dan PWM) tampak tidak berubah sampai watchdog memicu reset; sesudah reboot semua keluaran padam dan keadaan awal STOP. Tanpa watchdog, kode tidak memiliki jalur lain untuk mengembalikan keluaran ke keadaan aman, sehingga motor bisa berjalan tanpa kontrol selama task macet. Pada Percobaan 4, tanpa pemberian makan, sistem direset oleh watchdog sesuai pesan \texttt{task\_wdt}.\\
+  \emph{Multitasking.} Pada Percobaan 5, pekerjaan berat pada mode tanpa multitasking menahan satu frame OLED sampai sekitar 3,66 detik, dibanding sekitar 88 ms pada mode multitasking. Ini dari program yang berbeda, tetapi menunjukkan bahwa pekerjaan lama pada satu loop menunda pekerjaan lain. Bila kontrol motor dan layar digabung dalam satu loop, kami memperkirakan periode kontrol 50 ms akan tertunda oleh penggambaran OLED (frame OLED plus pencetakan sekitar 73 ms pada Percobaan 5); ini ekstrapolasi, tidak diukur pada sistem konveyor.
+  \item \textbf{Apakah loop dengan \texttt{delay} merupakan \emph{best practice} untuk sistem realtime? Adakah metode lain yang lebih baik?}\\
+  Menurut kami tidak untuk sistem realtime yang memiliki batas waktu, walaupun masih wajar untuk program sederhana yang tidak peka waktu. Dari data kami: pada mode campuran Percobaan 3, periode putaran lebih dari 500 ms pada seluruh tujuh sampel (rata-rata 575,6 ms) karena waktu kerja bertambah di atas \texttt{delay(500)}; data mode \texttt{delay(500)} murni tidak terdokumentasi, jadi ini bukti tidak langsung. Pada Percobaan 5 tanpa multitasking, satu \texttt{delay} dan komputasi berat membuat frame menjadi 3,66 detik. Metode lain yang kami pakai atau pelajari adalah (i) timer interrupt dengan flag (Percobaan 3, hasil mendekati 500 ms namun deteksi flag di \texttt{loop()} masih menyisakan simpangan baku 19,9 ms), (ii) pola non-blocking dengan \texttt{millis()} (dipakai pada Percobaan 4), (iii) task FreeRTOS dengan \texttt{vTaskDelay} atau \texttt{vTaskDelayUntil}. Pada Tugas Modul, \texttt{taskKontrol} memakai \texttt{vTaskDelayUntil} supaya periode 50 ms dihitung dari waktu bangun sebelumnya, bukan ditambah lamanya pekerjaan. Bila ketepatan waktu sangat ketat, pekerjaan sebaiknya dikerjakan di ISR atau di task yang dibangunkan oleh ISR, bukan di \texttt{loop()}.
+  \item \textbf{Macam-macam mikrokontroler yang mendukung interrupt dan RTOS, dan sejauh mana dukungannya.}\\
+  Tabel~\ref{tab:mcu} merangkum empat keluarga mikrokontroler. Isinya hanya yang kami baca pada sumber yang tercantum di bawah tabel; spesifikasi lain (jumlah vektor interrupt, latensi) tidak kami verifikasi.
+\end{enumerate}
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabularx}{\linewidth}{|l|X|X|}
+\hline
+\textbf{Mikrokontroler} & \textbf{Dukungan interrupt} & \textbf{Dukungan RTOS}\\\hline
+ESP32 (dua core Xtensa) & Pin GPIO dapat menghasilkan interrupt, dengan jenis pemicu yang diatur lewat API GPIO. Dokumentasi ESP-IDF juga mencatat pembatasan pada GPIO36 dan GPIO39 bila ADC atau Wi-Fi dengan \emph{sleep} dipakai [E2] & ESP-IDF menyediakan FreeRTOS versi sendiri (\emph{IDF FreeRTOS}) yang dimodifikasi untuk SMP dua core. Di SMP, menonaktifkan interrupt bukan cara yang sah untuk saling-ekslusi; yang dipakai adalah \emph{critical section} berbasis \emph{spinlock} [E1]\\\hline
+STM32 (Cortex-M) & Interrupt dikelola oleh NVIC dengan prioritas; pada FreeRTOS, prioritas NVIC perlu diatur lewat makro di \texttt{FreeRTOSConfig.h} [S1] & FreeRTOS tersedia di paket STM32Cube lewat lapisan pembungkus CMSIS-OS [S3]; SysTick umumnya dipakai kernel sebagai detak RTOS sehingga tidak boleh dipakai ganda sebagai basis waktu HAL [S2]. Pada inti Cortex-M0/M0+ tidak ada register BASEPRI, sehingga aturan prioritas interrupt FreeRTOS untuk Cortex-M3/M4 tidak berlaku [S4]\\\hline
+RP2040 (dua core Cortex-M0+) & Tidak kami verifikasi dari dokumen resmi Raspberry Pi & Port FreeRTOS dengan SMP untuk RP2040 melalui Pico SDK telah digabung ke repositori FreeRTOS-Kernel dan dapat berjalan di satu core atau dua core [R1]\\\hline
+ATmega328P (8-bit AVR) & Interrupt eksternal pada pin INT0 dan INT1, serta \emph{pin change} untuk interrupt dan \emph{wake-up} pada sejumlah pin [A1, A2]. Dokumentasi Microchip untuk ATmega328PB menyebut INT0/INT1 dapat dipicu tepi turun, tepi naik, level rendah, atau perubahan logika apa pun [A1] & Pustaka FreeRTOS tersedia untuk Arduino Uno R3, Nano, Leonardo, Mega, dan perangkat ATmega terkait [A3]. Perangkat ini satu core sehingga task bergantian, bukan paralel (dari sifat satu core, bukan dari sumber)\\\hline
+\end{tabularx}
+\caption{Dukungan interrupt dan RTOS pada beberapa mikrokontroler. Kode dalam kurung siku merujuk pada daftar sumber di bawah.}\label{tab:mcu}
+\end{table}
+
+\paragraph{Sumber Pertanyaan 3.} Pernyataan [S4] dikutip dari jawaban staf ST pada forum komunitas (bukan dokumen resmi), dan pernyataan [A1] merujuk lembar data ATmega328PB (varian), bukan ATmega328P; kami tidak memeriksa lembar data ATmega328P untuk butir itu. Datasheet ATmega328P [A2] hanya kami baca untuk fitur \emph{pin change}.
+\def\UrlBreaks{\do\/\do\-\do\.\do\:\do\=\do\?\do\&\do\_}\Urlmuskip=0mu plus 1mu\relax
+\begin{itemize}[itemsep=1pt,leftmargin=2.2em]\footnotesize
+  \item[{[E1]}] Espressif, \emph{FreeRTOS (IDF)} -- ESP-IDF Programming Guide. \url{https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/freertos_idf.html}
+  \item[{[E2]}] Espressif, \emph{GPIO \& RTC GPIO} -- ESP-IDF Programming Guide (v5.1). \url{https://docs.espressif.com/projects/esp-idf/en/v5.1/esp32/api-reference/peripherals/gpio.html}
+  \item[{[S1]}] STMicroelectronics, \emph{FreeRTOS FAQ} (STM32Cube mw-freertos). \url{https://dev.st.com/stm32cube-docs/mw-freertos/2.0.0/en/docs/markup/freertos_faq.html}
+  \item[{[S2]}] STMicroelectronics, \emph{How to use?} (STM32Cube mw-freertos). \url{https://dev.st.com/stm32cube-docs/mw-freertos/2.0.0/en/docs/markup/how_to_use.html}
+  \item[{[S3]}] STMicroelectronics, UM1722 \emph{Developing applications on STM32Cube with RTOS} (salinan pada situs perguruan tinggi). \url{https://tha.de/homes/hhoegl/home_data/es2/prog/rtos/UM1722-Cube-FreeRTOS.pdf}
+  \item[{[S4]}] Forum komunitas ST, jawaban staf ST mengenai konfigurasi prioritas FreeRTOS pada STM32G0 (Cortex-M0+). \url{https://community.st.com/t5/stm32cubeide-mcus/is-there-a-way-to-setup-configmax-syscall-interrupt-priority-in/m-p/153718}
+  \item[{[R1]}] FreeRTOS-Kernel, \emph{Add RP2040 support} (pull request 342). \url{https://github.com/FreeRTOS/FreeRTOS-Kernel/pull/342}
+  \item[{[A1]}] Microchip, \emph{External Interrupts} (ATmega328PB). \url{https://onlinedocs.microchip.com/oxy/GUID-F1D3F9D0-0855-4720-A619-7553CF68EBAA-en-US-2/GUID-F9B589EA-28E2-432B-AD24-37A28127E2D4.html}
+  \item[{[A2]}] Atmel/Microchip, \emph{ATmega48A/PA/88A/PA/168A/PA/328/P Datasheet} (salinan pada situs kuliah MIT). \url{https://fab.cba.mit.edu/classes/863.17/EECS/people/akaspar/project/atmega328p.pdf}
+  \item[{[A3]}] Arduino, \emph{FreeRTOS} library reference. \url{https://www.arduino.cc/reference/en/libraries/freertos}
+\end{itemize}
+
+%=====================================================================
+\section{Kesimpulan}
+\begin{enumerate}[itemsep=3pt]
+  \item \textbf{External interrupt.} Pada Percobaan 2, arah putar encoder terbaca dari level Channel B pada tepi naik Channel A: \emph{Total Pulsa} naik dengan arah \texttt{Maju (CW)} dan turun dengan arah \texttt{Mundur (CCW)}, dengan \emph{Delta} terbesar sekitar 34--36 hitungan per 100 ms. Hasil ini sesuai teori. Penukaran kabel A dan B dilakukan tetapi tidak terdokumentasi. Pada Percobaan 1, restart oleh tombol tidak terdokumentasi langsung; yang terlihat hanya nilai \emph{Waktu} yang turun antar-foto, yang menunjukkan boot ulang, dengan penyebab yang tidak terlihat.
+  \item \textbf{Timer interrupt.} Pada Percobaan 3, mode timer interrupt menghasilkan selang rata-rata 502,1 ms dari target 500 ms (simpangan baku 19,9 ms, n = 7). Mode \texttt{delay(500)} murni tidak terdokumentasi, sehingga perbandingan langsung kedua mode tidak dapat kami sajikan; hasil mode campuran (rata-rata 575,6 ms) hanya mendukung secara tidak langsung bahwa waktu kerja menambah periode pada loop berbasis \texttt{delay}.
+  \item \textbf{Watchdog.} Pada Percobaan 4, tanpa pemberian makan, Task Watchdog memicu \texttt{abort()} dan reboot dengan alasan reset \texttt{SW\_CPU\_RESET}, sesuai teori. Stempel waktu sekitar 10,8 detik pada pesan watchdog tidak sesuai dengan batas 5 detik yang dikonfigurasi dan belum dapat kami jelaskan. Langkah menekan tombol tidak terdokumentasi.
+  \item \textbf{Multitasking.} Pada Percobaan 5, \texttt{delta} antar-frame OLED adalah rata-rata 88,2 ms dengan multitasking dan 3660,3 ms tanpa multitasking (sekitar 41,5 kali lebih lambat), sesuai dengan teori pemisahan task pada dua core. Perbandingan dengan Kelompok 26 menunjukkan kecocokan pada mode tanpa multitasking dan sebaran yang lebih lebar pada mode multitasking kami, yang penyebabnya tidak diketahui.
+  \item \textbf{Tugas Modul.} Pengendali konveyor menunjukkan di Wokwi bahwa E-STOP via interrupt menahan keadaan sampai START, dan bahwa watchdog me-reset sistem ketika task kontrol macet. Hasil ini adalah simulasi, bukan pengujian di papan sebenarnya.
+  \item \textbf{Kendala.} Tampilan OLED bergangguan pada Percobaan 1 dan 5. Kami menduga kontak kabel OLED kurang baik (keterangan praktikan; tidak terdokumentasi). Beberapa langkah tidak terdokumentasi (Tabel~\ref{tab:bukti}) sehingga kesimpulan untuk langkah-langkah itu dibatasi pada apa yang terlihat pada bukti.
+\end{enumerate}
+
+%=====================================================================
+\section{Lampiran}
+\subsection{Dokumentasi saat praktikum}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{foto dari media IG b401 dalam recap modul 4.png}
+    \caption{Foto dari media IG B401 dalam recap Modul 4}
+    \label{fig:placeholder}
+\end{figure}
+
+\subsection{Data pembanding dari Kelompok 26 (bukan data kelompok kami)}
+Tangkapan layar berikut berasal dari Kelompok 26 dan dipakai hanya sebagai pembanding pada Bab Analisis. Identitas pengguna pada tangkapan yang memuatnya telah ditutup pada salinan kami.
+
+\fotosatu{0.9}{k26_p1.png}{Kelompok 26, Percobaan 1: Serial Monitor (bukan data kelompok kami).}{fig:k26p1}
+\fotodua{k26_p2_maju.png}{k26_p2_mundur.png}{Kelompok 26, Percobaan 2: putaran maju (kiri) dan mundur (kanan) (bukan data kelompok kami).}{fig:k26p2a}{}
+\fotodua{k26_p2_minus.png}{k26_p2_plus.png}{Kelompok 26, Percobaan 2: putaran cepat ke arah minus (kiri) dan plus (kanan) (bukan data kelompok kami).}{fig:k26p2b}{}
+\fotosatu{0.9}{k26_p3.png}{Kelompok 26, Percobaan 3: Serial Monitor mode timer interrupt (bukan data kelompok kami).}{fig:k26p3}
+\fotosatu{0.9}{k26_p4.png}{Kelompok 26, Percobaan 4: Serial Monitor sesudah watchdog me-reset sistem (bukan data kelompok kami).}{fig:k26p4}
+\fotodua{k26_p5_multi.png}{k26_p5_tanpa.png}{Kelompok 26, Percobaan 5: mode multitasking (kiri) dan tanpa multitasking (kanan) (bukan data kelompok kami).}{fig:k26p5}{}
