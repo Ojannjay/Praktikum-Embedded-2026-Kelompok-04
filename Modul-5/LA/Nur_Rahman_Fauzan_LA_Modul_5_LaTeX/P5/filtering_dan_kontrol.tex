@@ -1,0 +1,364 @@
+\emergencystretch=3em
+% ---------- makro bantu ----------
+% \fotosatu{lebar 0..1}{berkas di img/}{keterangan}{label}
+\newcommand{\fotosatu}[4]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=#1\linewidth]{img/#2}
+    \caption{#3}\label{#4}
+  \end{figure}}
+% \fotodua{berkas1}{berkas2}{keterangan}{label}{}  (argumen ke-5 dikosongkan)
+\newcommand{\fotodua}[5]{%
+  \begin{figure}[H]
+    \centering
+    \begin{minipage}[t]{0.48\linewidth}\centering
+      \includegraphics[width=\linewidth]{img/#1}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.48\linewidth}\centering
+      \includegraphics[width=\linewidth]{img/#2}
+    \end{minipage}
+    \caption{#3}\label{#4}
+  \end{figure}}
+\newcommand{\TODO}[1]{\textcolor{red}{\textbf{[ISI: #1]}}}
+
+%=====================================================================
+\section{Langkah-Langkah Percobaan}
+Praktikum dilaksanakan pada Sabtu, 5 Desember 2026, di laboratorium B401. Foto pertama yang kami ambil bertanda waktu 18.09 WIB (rangkaian Percobaan 1) dan foto terakhir 19.06 WIB (rangkaian Percobaan 4). Seluruh percobaan memakai papan modul praktikum dengan ESP32 DevKit (\texttt{board = esp32dev}), diprogram dari VS Code dengan ekstensi PlatformIO (framework Arduino), dan kurvanya digambar oleh ekstensi \emph{Serial Plotter} di VS Code (port COM7, 115200 baud; halaman ekstensi pada Gambar~\ref{fig:ext}). Kode disalin dari modul dan yang kami ubah hanya parameter percobaan: \texttt{FILTER\_ALPHA}, \texttt{Q} dan \texttt{R}, \texttt{useProportional}, serta \texttt{Kp}, \texttt{Ki}, dan \texttt{Kd}. Modul menetapkan \texttt{platform = espressif32@6.5.0}, \texttt{board = esp32dev}, \texttt{framework = arduino}, dan \texttt{monitor\_speed = 115200}; isi berkas \texttt{platformio.ini} kami tidak difoto.\footnote{Nama berkas tangkapan layar kami memakai jam laptop yang tertinggal 15 jam dari WIB. Waktu foto dari ponsel (data EXIF) sudah dalam WIB. Foto dan tangkapan layar yang ditampilkan di sini bukan hasil suntingan kecuali diperkecil ukurannya.}
+
+\paragraph{Unggahan yang gagal.}
+Beberapa kali unggahan gagal karena port tidak terdeteksi saat kabel USB kami ganti; unggahan lalu diulang dan berhasil. Kejadian itu tidak berkaitan dengan isi modul, dan tangkapan layar unggahan yang gagal tidak kami simpan.
+
+\paragraph{Kelengkapan bukti.}
+Tidak semua langkah memiliki bukti yang utuh. Tabel~\ref{tab:bukti} merangkum status tiap bagian. Istilah \emph{tidak terdokumentasi} berarti tidak ada foto atau tangkapan layar yang dapat kami tampilkan; istilah itu tidak sama dengan tidak dilakukan.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{|c|X|X|}
+\hline
+\textbf{No} & \textbf{Bagian} & \textbf{Keterangan}\\\hline
+1 & P1, $\alpha = 0{,}7$: angka mentah Serial Plotter & Tidak terdokumentasi sebagai tangkapan layar. Nilai Min dan Maks hanya terbaca dari foto layar laptop (Gambar~\ref{fig:p1r07}), cukup jelas tetapi tidak setajam tangkapan layar\\\hline
+2 & P1: \emph{build} dan \emph{upload} & Ada untuk $\alpha = 0{,}7$, $0{,}3$, dan $0{,}9$ (Gambar~\ref{fig:p1b07}--\ref{fig:p1b09}). Tangkapan layar $\alpha = 0{,}3$ hanya memuat panel terminal, tanpa baris \texttt{FILTER\_ALPHA} pada kode\\\hline
+3 & P2: nilai Q dan R awal (0,001 dan 0,05) & Tidak terlihat pada tangkapan layar kode. Nilainya kami simpulkan dari modul (nilai awal yang diperintahkan) dan dari angka Min dan Maks (Subbab~\ref{sub:a2})\\\hline
+4 & P2: tugas \emph{Build} bertanda gagal (\textcircled{x} merah) & Tampak pada Gambar~\ref{fig:p2b2}, sedangkan tugas \emph{Upload} sukses. Penyebabnya tidak diketahui\\\hline
+5 & P3: nama berkas grafik \texttt{true} dan \texttt{false} & Tertukar terhadap isi grafik. Pada laporan ini setiap grafik diberi label menurut isinya (catatan pada Subbab~\ref{sub:p3})\\\hline
+6 & P3: baris \texttt{useProportional = false} & Tidak terlihat pada tangkapan layar mana pun; hanya baris \texttt{= true} yang terlihat (Gambar~\ref{fig:p3b})\\\hline
+7 & P4: grafik ``setelah tuning'' terpisah & Tidak ada. Hasil terbaik kami ambil dari kombinasi 0,2/0,8/0 (grafik pada Gambar~\ref{fig:p4c})\\\hline
+8 & P4: nama berkas ``2 1 0.2'' & Salah ketik pada nama berkas; kode pada tangkapan layar \emph{build} berisi \texttt{Kd = 0.02} (Gambar~\ref{fig:p4b}d)\\\hline
+\end{tabularx}
+\caption{Status bukti pada bagian yang tidak lengkap.}\label{tab:bukti}
+\end{table}
+
+\paragraph{Prosedur umum.}
+Pada tiap percobaan kami (1) merakit komponen sesuai tabel pin, (2) menyalin kode ke \texttt{src/main.cpp}, (3) menjalankan \emph{Build} dan \emph{Upload}, (4) membuka \emph{Serial Plotter} dan mengamati kurva, lalu (5) mengubah parameter, mengunggah ulang, dan mengamati lagi.
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 1 -- Filter Low-Pass Alpha pada MPU6500}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|c|X|}
+\hline
+\textbf{Komponen} & \textbf{Pin ESP32} & \textbf{Keterangan}\\\hline
+MPU6500 SDA & GPIO 21 & Mode I2C\\\hline
+MPU6500 SCL & GPIO 22 & Mode I2C\\\hline
+MPU6500 AD0 & GND & Mengunci alamat I2C pada \texttt{0x68}\\\hline
+MPU6500 CS (NCS) & 3.3V & Ditarik tetap agar modul bekerja dalam mode I2C\\\hline
+MPU6500 VCC / GND & 3.3V / GND & Daya sensor\\\hline
+\end{tabularx}
+\caption{Pemetaan pin Percobaan 1 dan 2 (menurut modul).}
+\end{table}
+
+Filter pada kode modul: \texttt{filteredAccel = FILTER\_ALPHA * filteredAccel + (1.0 - FILTER\_ALPHA) * rawAccel}, dengan sumbu Z yang dibaca dibagi 16384 (satuan g) dan \texttt{delay(50)} tiap siklus.
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Merakit MPU6500 sesuai tabel (Gambar~\ref{fig:p1rangk}), lalu \emph{build} dan \emph{upload} dengan \texttt{FILTER\_ALPHA = 0.7} (Gambar~\ref{fig:p1b07}).
+  \item Membuka \emph{Serial Plotter} dan menggoyangkan sensor (Gambar~\ref{fig:p1rangk}, kanan); hasilnya difoto dari layar laptop (Gambar~\ref{fig:p1r07}).
+  \item Mengubah nilai menjadi $0{,}3$ dan mengunggah ulang (Gambar~\ref{fig:p1b03}), lalu menggoyangkan sensor lagi dan mengambil angka serta grafik (Gambar~\ref{fig:p1p03}--\ref{fig:p1p03g}).
+  \item Mengubah nilai menjadi $0{,}9$ dan mengunggah ulang (Gambar~\ref{fig:p1b09}), lalu mengamati angka dan grafik (Gambar~\ref{fig:p1p09}--\ref{fig:p1r09}).
+\end{enumerate}
+Urutan pengambilan nilai $\alpha$ adalah $0{,}7 \rightarrow 0{,}3 \rightarrow 0{,}9$. Urutan ini kami simpulkan dari waktu foto layar laptop (18.13 WIB untuk $0{,}7$, 18.18 WIB untuk $0{,}3$, 18.25 WIB untuk $0{,}9$); bukan urutan pada modul ($0{,}3 \rightarrow 0{,}7 \rightarrow 0{,}9$).
+
+\fotodua{m5_p1_wiring.jpg}{m5_p1_goyang.jpg}{Percobaan 1: rangkaian MPU6500 pada papan modul (kiri, 18.09 WIB) dan sensor yang digoyangkan dengan tangan (kanan, 18.12 WIB).}{fig:p1rangk}{}
+\fotodua{m5_p1_build.png}{m5_p1_up07.png}{Percobaan 1, $\alpha = 0{,}7$: \emph{build} (kiri, \texttt{FILTER\_ALPHA 0.7}, \emph{SUCCESS} 38,47 s, Flash 283769 byte) dan \emph{upload} (kanan, 284128 byte, 158560 terkompresi, 15,91 s).}{fig:p1b07}{}
+\fotosatu{0.55}{m5_p1_ripple07.jpg}{Percobaan 1, $\alpha = 0{,}7$: foto layar laptop saat sensor digoyang. Tabel \emph{Variables} yang miring terbaca: Accel\_Mentah Min 0,304 dan Maks 1,519; Accel\_Alpha Min 0,845 dan Maks 1,211.}{fig:p1r07}
+\fotodua{m5_p1_build03.png}{m5_p1_up03.png}{Percobaan 1, $\alpha = 0{,}3$: \emph{build} (kiri, 21,96 s) dan \emph{upload} (kanan, 284128 byte, 158561 terkompresi, 15,45 s). Tangkapan layar ini hanya memuat panel terminal.}{fig:p1b03}{}
+\fotodua{m5_p1_plot03a.png}{m5_p1_plot03c.png}{Percobaan 1, $\alpha = 0{,}3$: baris data dan tabel \emph{Variables} pada dua saat berbeda dalam satu \emph{run}. Kiri: Mentah 0,889--1,203; Alpha 0,945--1,17. Kanan: Mentah 0,889--1,374; Alpha 0,945--1,286 (Min dan Maks terakumulasi sepanjang \emph{run}).}{fig:p1p03}{}
+\fotosatu{0.8}{m5_p1_plot03b.png}{Percobaan 1, $\alpha = 0{,}3$: grafik saat sensor mendapat guncangan singkat. Garis Alpha (hijau) hampir menempel pada garis Mentah (merah).}{fig:p1p03g}
+\fotodua{m5_p1_build09.png}{m5_p1_up09.png}{Percobaan 1, $\alpha = 0{,}9$: \emph{build} (kiri, \texttt{FILTER\_ALPHA 0.9}, 20,59 s) dan \emph{upload} (kanan, 284128 byte, 158566 terkompresi, 15,42 s).}{fig:p1b09}{}
+\fotodua{m5_p1_alpha09g.png}{m5_p1_alpha09t.png}{Percobaan 1, $\alpha = 0{,}9$: baris data (kiri; Accel\_Alpha tetap 1,092 walau Accel\_Mentah berubah antara 1,082 dan 1,097) dan tabel \emph{Variables} (kanan; Mentah 1,071--1,115; Alpha 1,089--1,095).}{fig:p1p09}{}
+\fotosatu{0.55}{m5_p1_ripple09.jpg}{Percobaan 1, $\alpha = 0{,}9$: foto layar laptop. Garis Mentah turun tajam saat sensor diguncang, sedangkan Alpha hanya melandai.}{fig:p1r09}
+\fotosatu{0.55}{m5_p1_ripple03.jpg}{Percobaan 1, $\alpha = 0{,}3$: foto layar laptop saat sensor diguncang.}{fig:p1r03}
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 2 -- Filter Kalman 1D pada MPU6500}
+Rangkaian sama dengan Percobaan 1 (Tabel pin di atas). Kode menambah kelas \texttt{KalmanFilter} dengan rekursi \emph{predict} \texttt{P += Q}, lalu \emph{update} \texttt{K = P / (P + R)}, \texttt{X = X + K * (measurement - X)}, dan \texttt{P = (1 - K) * P}. Filter alpha pada kode ini bernilai \texttt{FILTER\_ALPHA 0.7} (menurut kode modul).
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Merakit rangkaian (Gambar~\ref{fig:p2rangk}), \emph{build} dan \emph{upload} dengan nilai awal Q dan R dari modul, yaitu $Q = 0{,}001$ dan $R = 0{,}05$ (Gambar~\ref{fig:p2b1}).
+  \item Menggoyangkan sensor dan mengamati ketiga garis (Gambar~\ref{fig:p2g1}).
+  \item Mengubah menjadi $Q = 0{,}1$ dan $R = 1{,}0$, \emph{upload} ulang (Gambar~\ref{fig:p2b2}), lalu mengamati lagi (Gambar~\ref{fig:p2g2}--\ref{fig:p2spike}).
+\end{enumerate}
+
+\fotodua{m5_p2_wiring.jpg}{m5_p2_goyang.jpg}{Percobaan 2: rangkaian (kiri, 18.28 WIB) dan sensor yang digoyangkan (kanan, 18.30 WIB).}{fig:p2rangk}{}
+\fotodua{m5_p2_build.png}{m5_p2_up.png}{Percobaan 2, nilai awal Q dan R: \emph{build} (kiri, \emph{SUCCESS} 11,54 s, Flash 284025 byte; baris \texttt{Accel\_Kalman} pada kode terlihat) dan \emph{upload} (kanan, 284384 byte, 158746 terkompresi, 13,33 s).}{fig:p2b1}{}
+\fotosatu{0.75}{m5_p2_alphakalman.png}{Percobaan 2, nilai awal Q dan R: baris data dan tabel \emph{Variables}. Mentah 0,879--1,129; Alpha 1,029--1,098; Kalman 1,064--1,095.}{fig:p2g1}
+\fotodua{m5_p2_build2.png}{m5_p2_up2.png}{Percobaan 2, $Q = 0{,}1$ dan $R = 1{,}0$: kode (kiri, \emph{build} 22,84 s) dan \emph{upload} (kanan, 284384 byte, 158745 terkompresi, 13,97 s; tugas \emph{Build} bertanda \textcircled{x} merah, tugas \emph{Upload} bertanda sukses).}{fig:p2b2}{}
+\fotosatu{0.75}{m5_p2_tab2.png}{Percobaan 2, $Q = 0{,}1$ dan $R = 1{,}0$: baris data dan tabel \emph{Variables}. Mentah 1,06--1,206; Alpha 1,081--1,126; Kalman 1,082--1,123.}{fig:p2g2}
+\fotosatu{0.8}{m5_p2_plot2.png}{Percobaan 2, $Q = 0{,}1$ dan $R = 1{,}0$: grafik di sekitar satu guncangan singkat. Mentah naik ke sekitar 1,21, sedangkan Alpha dan Kalman naik hanya sampai sekitar 1,125 dan hampir berimpit.}{fig:p2spike}
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 3 -- Kontrol On-Off dan Proportional (Kp = 1,5)}\label{sub:p3}
+Tujuan: menjaga laju pulse encoder pada \emph{setpoint} 500 pulse/detik. Laju dihitung sebagai selisih hitungan dibagi selang waktu (100 ms), disaring dengan filter alpha ($\alpha = 0{,}7$), lalu dikirim ke \texttt{applyControl()}: mode on-off memberi PWM 255 bila \texttt{error > 0} dan 0 bila tidak, sedangkan mode Proportional memberi \texttt{pwmOutput = (int)(Kp * error)} dengan $K_p = 1{,}5$; keduanya dibatasi pada 0--255.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{|l|c|X|}
+\hline
+\textbf{Komponen} & \textbf{Pin ESP32 / tujuan} & \textbf{Keterangan}\\\hline
+Encoder Channel A (kuning) & GPIO 32 & \texttt{INPUT\_PULLUP}, interrupt \texttt{RISING}\\\hline
+Encoder Channel B (hijau) & GPIO 33 & Dibaca di dalam ISR\\\hline
+L298N ENA / IN1 / IN2 & GPIO 25 / 26 / 27 & PWM kecepatan dan arah\\\hline
+L298N +12V dan GND & Catu daya eksternal 12 V & GND disatukan dengan GND ESP32\\\hline
+Motor M1 (merah), M2 (putih) & OUT1, OUT2 & Motor DC\\\hline
+Tombol Start (target 500) & GPIO 14 & \texttt{INPUT\_PULLUP}\\\hline
+Tombol Stop (target 0) & GPIO 12 & \texttt{INPUT\_PULLUP}\\\hline
+\end{tabularx}
+\caption{Pemetaan pin Percobaan 3 dan 4 (menurut modul).}
+\end{table}
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Merakit rangkaian (Gambar~\ref{fig:p3rangk}).
+  \item Mengunggah kode dengan \texttt{useProportional = true} (Gambar~\ref{fig:p3b}), menekan tombol Start, dan mengamati serta mengambil grafik dan angka (Gambar~\ref{fig:p3prop}); lalu menekan tombol Stop.
+  \item Mengubah \texttt{useProportional} menjadi \texttt{false} (baris itu tidak terlihat pada tangkapan layar mana pun), mengunggah ulang, menekan Start, dan mengamati hasilnya (Gambar~\ref{fig:p3onoff}).
+\end{enumerate}
+\emph{Catatan penamaan.} Pada folder bukti kami, berkas grafik bernama ``true'' menampilkan pola on-off, dan berkas bernama ``false'' menampilkan pola Proportional, jadi nama berkas tertukar terhadap isinya. Karena itu pada laporan ini setiap grafik diberi label menurut bentuknya dan hasil hitungan PWM (Subbab~\ref{sub:a3}), bukan menurut nama berkas. Pasangan tangkapan layar \emph{build} dan \emph{upload} pada Gambar~\ref{fig:p3b} dan \ref{fig:p3bF} juga tidak dapat kami pastikan milik mode yang mana; keduanya ditampilkan apa adanya.
+
+\fotosatu{0.5}{m5_p3_wiring.jpg}{Percobaan 3: rangkaian lengkap ESP32, L298N, encoder, dan tombol (18.52 WIB).}{fig:p3rangk}
+\fotodua{m5_p3_buildT.png}{m5_p3_upT.png}{Percobaan 3, tangkapan layar \emph{build} dan \emph{upload} pertama (baris \texttt{useProportional = true} terlihat): \emph{build} (kiri, 29,91 s) dan \emph{upload} (kanan, 275856 byte, 153860 terkompresi, 21,97 s).}{fig:p3b}{}
+\fotodua{m5_p3_numF1.png}{m5_p3_numF2.png}{Percobaan 3, mode Proportional: grafik (kiri; PulseRate hijau stabil di bawah target merah, PWM biru sekitar 87--112) dan baris data serta tabel \emph{Variables} (kanan; PulseRate Maks 569,07, saat ini 441,37; PWM Maks 255).}{fig:p3prop}{}
+\fotodua{m5_p3_buildF.png}{m5_p3_upF.png}{Percobaan 3, tangkapan layar \emph{build} dan \emph{upload} kedua: \emph{build} (kiri, 11,18 s) dan \emph{upload} (kanan, 275856 byte, 153858 terkompresi, 21,55 s).}{fig:p3bF}{}
+\fotodua{m5_p3_plotT1.png}{m5_p3_plotT2.png}{Percobaan 3, mode on-off: PulseRate berosilasi di sekitar target dan PWM hanya bernilai 0 atau 255. Gambar kanan memuat kejadian tombol Stop (target turun ke 0).}{fig:p3onoff}{}
+\fotosatu{0.7}{m5_p3_num.png}{Percobaan 3, mode on-off: baris data dan tabel \emph{Variables}. PulseRate Maks 686,66; PWM hanya 0 atau 255.}{fig:p3num}
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 4 -- Kontrol PID Penuh dan Tuning}
+Rangkaian sama dengan Percobaan 3 (Gambar~\ref{fig:p4rangk}). Kode menghitung \texttt{integralError += error * dt} dengan batas $\pm 150$, \texttt{derivativeError = (error - previousError) / dt}, dan \texttt{pidOutput = Kp*error + Ki*integralError + Kd*derivativeError}; keluaran positif yang lebih kecil dari \texttt{PWM\_MIN\_RUN = 55} dinaikkan ke 55, dan filter alpha pada laju pulse bernilai \texttt{FILTER\_ALPHA 0.70f}.
+
+Langkah kerja:
+\begin{enumerate}[itemsep=2pt]
+  \item Mengunggah kode dengan nilai awal dari modul (``sebelum tuning''), menekan Start, lalu mengambil grafik (Gambar~\ref{fig:p4a}). Nilai awal $K_p, K_i, K_d$ pada kode modul adalah 30,2; 1,5; dan 0,01 (tidak terlihat pada tangkapan layar kami).
+  \item Mengganti kombinasi satu per satu sesuai daftar modul, yaitu 1/0/0, 0,2/0,8/0, 8/1/0, 25/2/0,3, dan 2/1/0,02. Tiap kombinasi di-\emph{build}, di-\emph{upload}, dan direkam (Gambar~\ref{fig:p4b}--\ref{fig:p4e}); tangkapan layar \emph{build} dan \emph{upload} lengkap ada pada Lampiran.
+  \item Mengambil kombinasi 0,2/0,8/0 sebagai hasil terbaik (Gambar~\ref{fig:p4c}).
+\end{enumerate}
+
+\fotosatu{0.5}{m5_p4_wiring.jpg}{Percobaan 4: rangkaian (19.06 WIB).}{fig:p4rangk}
+\fotodua{m5_p4_graf0.png}{m5_p4_plot0.png}{Percobaan 4, nilai awal modul: grafik (kiri; PulseRate berayun sekitar 390--652, PWM 0$\leftrightarrow$255) dan baris data (kanan; Maks 652,3).}{fig:p4a}{}
+\fotodua{m5_p4_b100.png}{m5_p4_u100.png}{Percobaan 4, $K_p = 1$, $K_i = 0$, $K_d = 0$: kode (kiri, \emph{build} 12,72 s) dan grafik (kanan; overshoot ke 557,08, lalu menetap di sekitar 408).}{fig:p4b}{}
+\fotosatu{0.55}{m5_p4_g100.png}{Percobaan 4, 1/0/0: baris data. PulseRate 406--409, PWM 90--93; Maks 557,08.}{fig:p4b2}
+\fotodua{m5_p4_g0208.png}{m5_p4_n0208.png}{Percobaan 4, 0,2/0,8/0: grafik (kiri; overshoot ringan lalu tepat di 500; PWM puncak sekitar 158 lalu menetap 106) dan baris data (kanan; PulseRate Maks 535,89, PWM Maks 158, nilai akhir 500,00 dan 106).}{fig:p4c}{}
+\fotodua{m5_p4_g810.png}{m5_p4_n810.png}{Percobaan 4, 8/1/0: grafik (kiri; osilasi tetap, PWM 0$\leftrightarrow$255) dan baris data (kanan; PulseRate Maks 655,3).}{fig:p4d}{}
+\fotodua{m5_p4_g25.png}{m5_p4_n25.png}{Percobaan 4, 25/2/0,3: grafik (kiri) dan baris data (kanan; PulseRate Maks 649,93). Pola sama dengan 8/1/0.}{fig:p4d2}{}
+\fotodua{m5_p4_g21.png}{m5_p4_n21.png}{Percobaan 4, 2/1/0,02: grafik (kiri; PulseRate berosilasi sekitar 465--540 di sekitar target, PWM pada grafik 55--sekitar 190) dan baris data (kanan; PulseRate Maks 591,4; PWM pada baris terlihat 0, 55, 86--213; Maks tabel 255).}{fig:p4e}{}
+
+%=====================================================================
+\section{Analisis Hasil Percobaan}
+Kami memisahkan tiga jenis pernyataan: \textbf{(a)} yang terlihat langsung pada bukti, \textbf{(b)} yang dihitung dari angka pada bukti, dan \textbf{(c)} yang berasal dari pembacaan kode atau teori dan tidak kami ukur. Semua angka (b) dihitung ulang dari angka yang tertulis pada tangkapan layar; selisih pembulatan 3 desimal pada data Serial Plotter ikut terbawa. Tingkat keyakinan kami tuliskan hanya pada pernyataan yang tidak pasti.
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 1 -- Filter Alpha}
+\paragraph{(a) Terlihat.} Pada $\alpha = 0{,}3$ garis Accel\_Alpha hampir berimpit dengan Accel\_Mentah (Gambar~\ref{fig:p1p03g}), dengan nilai berurutan yang berbeda tipis, misalnya Mentah 1,084 menjadi Alpha 1,086 (Gambar~\ref{fig:p1p03}). Pada $\alpha = 0{,}9$ nilai Accel\_Alpha bertahan di 1,092 walau Accel\_Mentah berubah antara 1,082 dan 1,097 (Gambar~\ref{fig:p1p09}), dan pada foto Gambar~\ref{fig:p1r09} lembah tajam pada Mentah hanya tampak melandai pada Alpha. Pada $\alpha = 0{,}7$ hanya tersedia foto layar, tanpa angka mentah (Gambar~\ref{fig:p1r07}).
+
+\paragraph{(b) Dihitung.}
+\emph{Pengenalan $\alpha$ dari data.} Dari baris data pada Gambar~\ref{fig:p1p03}, kami mencocokkan $f_t - f_{t-1} = w\,(x_t - f_{t-1})$ dengan kuadrat terkecil: diperoleh $w = 0{,}709$ ($\alpha = 1 - w \approx 0{,}29$) untuk kiri dan $w = 0{,}700$ ($\alpha \approx 0{,}30$) untuk kanan. Dengan $\alpha = 0{,}3$ persis, selisih antara nilai yang dihitung dan nilai yang tercetak paling besar 0,0006, yaitu selisih pembulatan tiga desimal. Karena itu berkas bernama \texttt{serial plotter(1)} dan \texttt{serial plotter 0.3(2/3)} berisi data $\alpha = 0{,}3$ (keyakinan tinggi). Hal ini sekaligus menunjukkan bahwa $\alpha$ pada kode mengalikan nilai terfilter sebelumnya, sesuai rumus modul.
+
+\emph{Rasio rentang.} Tabel~\ref{tab:p1} membandingkan rentang Alpha dengan rentang Mentah pada \emph{run} yang sama. Untuk satu guncangan singkat, nilai puncak keluaran filter adalah $(1-\alpha)$ kali tinggi guncangan (Subbab~(c) di bawah), sehingga rasio rentang diharapkan berada dekat $1-\alpha$.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{|l|c|c|c|c|X|}
+\hline
+\textbf{$\alpha$} & \textbf{Mentah (Min--Maks)} & \textbf{Alpha (Min--Maks)} & \textbf{Rasio rentang} & \textbf{$1-\alpha$} & \textbf{Sumber}\\\hline
+0,3 (a) & 0,889--1,203 & 0,945--1,170 & 0,72 & 0,70 & Gambar~\ref{fig:p1p03}\\\hline
+0,3 (b) & 0,889--1,374 & 0,945--1,286 & 0,70 & 0,70 & Gambar~\ref{fig:p1p03}\\\hline
+0,7 & 0,304--1,519 & 0,845--1,211 & 0,30 & 0,30 & foto, Gambar~\ref{fig:p1r07}\\\hline
+0,9 & 1,071--1,115 & 1,089--1,095 & 0,14 & 0,10 & Gambar~\ref{fig:p1p09} (tanpa guncangan besar)\\\hline
+\end{tabularx}
+\caption{Rentang Min--Maks tiap garis dan rasio rentang Alpha terhadap Mentah (Percobaan 1). Min dan Maks terakumulasi sepanjang \emph{run}.}\label{tab:p1}
+\end{table}
+
+Rasio pada $\alpha = 0{,}3$ dan $0{,}7$ cocok dengan $1 - \alpha$ (keyakinan sedang: rentang dipengaruhi seluruh gerakan sepanjang \emph{run}, tidak hanya satu guncangan, dan angka $\alpha = 0{,}7$ dibaca dari foto yang agak miring). Baris $\alpha = 0{,}9$ tidak sebanding: \emph{run} itu tidak memuat guncangan besar, sehingga rentangnya adalah rentang \emph{noise} diam, dan rasio 0,14 hanya menunjukkan bahwa $\alpha = 0{,}9$ meredam \emph{noise} diam jauh lebih kuat daripada $0{,}3$.
+
+\paragraph{(c) Dari kode dan teori.} Rumus pada kode adalah \emph{exponential moving average}: $f_t = \alpha f_{t-1} + (1-\alpha)\,x_t$. Respons terhadap guncangan satu sampel setinggi $h$ adalah $(1-\alpha)h$ pada sampel itu, lalu meluruh dengan faktor $\alpha$ per sampel. Dengan siklus sekitar 50 ms (\texttt{delay(50)} ditambah waktu baca I2C yang tidak kami ukur), konstanta waktu $\tau = -T / \ln \alpha$ kira-kira 42 ms untuk $\alpha = 0{,}3$, 140 ms untuk $0{,}7$, dan 475 ms untuk $0{,}9$. Karena itu makin besar $\alpha$, makin halus sinyalnya tetapi makin lambat ia mengikuti perubahan. Keterlambatan ini sesuai dengan tren pada bukti (garis Alpha hampir menempel pada $\alpha = 0{,}3$ dan sangat landai pada $0{,}9$), tetapi kami tidak mengukurnya sebagai waktu; hanya arah dan urutannya yang kami nyatakan.
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 2 -- Filter Kalman}\label{sub:a2}
+\paragraph{(a) Terlihat.} Pada nilai awal Q dan R, Mentah berada pada 0,879--1,129, Alpha pada 1,029--1,098, dan Kalman pada 1,064--1,095 (Gambar~\ref{fig:p2g1}). Pada $Q = 0{,}1$ dan $R = 1{,}0$ nilainya 1,06--1,206; 1,081--1,126; dan 1,082--1,123 (Gambar~\ref{fig:p2g2}). Pada guncangan singkat Gambar~\ref{fig:p2spike}, garis Alpha dan Kalman nyaris berimpit.
+
+\paragraph{(b) Dihitung.}
+Tabel~\ref{tab:p2} membandingkan rasio rentang tiap filter terhadap rentang Mentah pada \emph{run} yang sama.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{|l|X|X|X|X|X|}
+\hline
+\textbf{Sesi} & \textbf{Mentah (rentang)} & \textbf{Alpha (rentang)} & \textbf{Kalman (rentang)} & \textbf{Rasio Alpha / Kalman} & \textbf{$K_\infty$ teori}\\\hline
+$Q=0{,}001$, $R=0{,}05$ & 0,250 & 0,069 & 0,031 & 0,28 / 0,12 & 0,132\\\hline
+$Q=0{,}1$, $R=1{,}0$ & 0,146 & 0,045 & 0,041 & 0,31 / 0,28 & 0,270\\\hline
+\end{tabularx}
+\caption{Rasio rentang pada Percobaan 2 (Gambar~\ref{fig:p2g1} dan \ref{fig:p2g2}) dan gain Kalman keadaan tunak yang dihitung dari Q dan R.}\label{tab:p2}
+\end{table}
+
+Rasio Alpha sekitar 0,3 sesuai dengan $1 - \alpha$ untuk $\alpha = 0{,}7$. Rasio Kalman pada sesi pertama (0,12) jauh lebih kecil daripada Alpha, sedangkan pada sesi kedua (0,28) hampir sama dengan Alpha. Nilai awal Q dan R tidak terlihat pada tangkapan layar kode (Tabel~\ref{tab:bukti}, baris 3), tetapi modul memerintahkan nilai awal itu dan rasio 0,12 cocok dengan teori untuk $Q = 0{,}001$, $R = 0{,}05$ (0,132), sedangkan nilai $Q = 0{,}1$, $R = 1{,}0$ memberikan 0,270 yang tidak cocok dengan 0,12 (keyakinan tinggi bahwa sesi pertama memakai nilai awal modul). Perbedaan ukuran unggahan terkompresi 158746 dan 158745 byte (Gambar~\ref{fig:p2b1} dan \ref{fig:p2b2}) hanya menunjukkan isi program berbeda; ukuran itu tidak membedakan nilai mana yang dipakai.
+
+\paragraph{(c) Dari kode dan teori.}
+Untuk kode ini ($x_t$ konstan, $P \mathrel{+}= Q$, $K = P/(P+R)$, $P \leftarrow (1-K)P$), nilai $a = P + Q$ pada keadaan tunak memenuhi $a^2 - Qa - QR = 0$, sehingga $K_\infty = a/(a+R)$. Hasilnya $K_\infty = 0{,}1318$ untuk $Q = 0{,}001$ dan $R = 0{,}05$, dan $K_\infty = 0{,}2702$ untuk $Q = 0{,}1$ dan $R = 1{,}0$ (dihitung dengan kode, bukan dari data). Pembaruan $X \leftarrow X + K(z - X)$ identik dengan filter alpha dengan $\alpha_{\text{setara}} = 1 - K_\infty$, yaitu 0,868 dan 0,730. Jadi pada keadaan tunak, Kalman satu dimensi dengan Q dan R tetap bekerja seperti filter alpha dengan bobot tetap. Pada pasangan kedua Kalman ($\alpha_{\text{setara}} = 0{,}73$) hampir sama dengan filter alpha $0{,}7$ pada kode; ini menjelaskan mengapa kedua garis berimpit pada Gambar~\ref{fig:p2spike}. Pada pasangan pertama Kalman lebih halus ($\alpha_{\text{setara}} = 0{,}87$) dan karena itu juga lebih lambat mengikuti perubahan. Yang berubah antara kedua sesi bukan Q saja: rasio $Q/R$ naik dari 0,02 menjadi 0,1, dan rasio inilah yang menaikkan $K_\infty$. Pernyataan modul bahwa Q yang lebih besar membuat filter lebih responsif sejalan dengan angka ini. Bobot Kalman hanya berubah pada awal (karena $P = 1$ pada kode) dan konstan sesudahnya.
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 3 -- On-Off dan Proportional}\label{sub:a3}
+\paragraph{(a) Terlihat.} Pada mode on-off PulseRate berosilasi dengan simpangan sekitar 390--690 pulse/detik di sekitar target 500 dan PWM hanya 0 atau 255 (Gambar~\ref{fig:p3onoff}). Pada mode Proportional PulseRate tenang di sekitar 425--446 dan PWM sekitar 80--112 (Gambar~\ref{fig:p3prop}); garis hijau tidak mencapai garis target merah.
+
+\paragraph{(b) Dihitung.}
+\emph{Pengenalan mode.} Pada 10 baris data mode Proportional yang terlihat penuh (Gambar~\ref{fig:p3prop}) semua memenuhi \texttt{PWM = int(1,5 $\times$ (500 $-$ PulseRate))}; contohnya 435,51 menghasilkan 96 dan 424,85 menghasilkan 112. Pada 10 baris data mode on-off yang terlihat penuh (Gambar~\ref{fig:p3num}) semua memenuhi PWM = 255 bila PulseRate $<$ 500 dan 0 bila tidak (contoh: 498,23 menghasilkan 255, 501,90 menghasilkan 0). Hubungan ini memastikan kedua data berasal dari mode yang kami beri label, terlepas dari nama berkasnya.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{|l|c|X|X|X|X|}
+\hline
+\textbf{Mode} & \textbf{n baris} & \textbf{PulseRate (rentang baris)} & \textbf{Rata-rata $\pm$ simpangan baku sampel} & \textbf{PWM} & \textbf{Keterangan}\\\hline
+On-off & 10 & 390,33--686,63 & tidak dihitung (osilasi) & 0 atau 255 & Aturan PWM terpenuhi 10 dari 10\\\hline
+Proportional ($K_p = 1{,}5$) & 10 & 424,85--446,44 & $435{,}8 \pm 7{,}7$ & 80--112 (rata-rata 95,7) & Error tunak $\approx 64{,}2$ (12,8\%); aturan PWM terpenuhi 10 dari 10\\\hline
+\end{tabularx}
+\caption{Statistik baris data yang terlihat pada Percobaan 3. Hanya 10 baris per mode yang terlihat penuh (baris paling atas terpotong), sehingga rata-rata dan simpangan baku berlaku untuk baris-baris itu saja.}\label{tab:p3}
+\end{table}
+
+\emph{Pemeriksaan silang dengan Percobaan 4.} Dua keadaan tunak pada Percobaan 4 (PWM 92 pada 408 pulse/detik untuk 1/0/0 dan PWM 106 pada 500 pulse/detik untuk 0,2/0,8/0) menentukan garis statis laju $\approx 6{,}57\,\text{PWM} - 196{,}6$. Garis ini memprediksi keadaan tunak Proportional $K_p = 1{,}5$ pada 435,8 pulse/detik dengan PWM 96,2, sedangkan data Percobaan 3 menunjukkan 435,8 dan 95,7. Percobaan 3 terjadi pada sesi lain, jadi kecocokan ini tidak sepenuhnya melingkar (keyakinan sedang: garis dibuat dari dua titik, dan motor diasumsikan statis dan linier di rentang ini).
+
+\paragraph{(c) Dari kode dan teori.} Kontrol on-off mengganti keluaran antara dua nilai tanpa memandang besar error, sehingga motor terus mendorong ke atas lalu ke bawah target. Dengan sampel 100 ms dan filter alpha yang menunda sinyal, perubahan keluaran baru terlihat beberapa sampel kemudian; hal ini sejalan dengan osilasi yang terlihat pada grafik, tetapi periode osilasinya tidak kami ukur. Kontrol proportional memberi PWM yang sebanding dengan error, tetapi agar motor tetap berputar pada target dibutuhkan PWM yang tidak nol (sekitar 106 pada data kami). Dengan $K_p = 1{,}5$, PWM itu hanya muncul bila error masih sekitar $106/1{,}5 \approx 71$ pulse/detik; keadaan tunak berhenti sebelum mencapai target. Itulah \emph{steady-state error} yang dijelaskan pada modul (12,8\% di bawah target pada data kami).
+
+%---------------------------------------------------------------------
+\subsection{Percobaan 4 -- PID dan Tuning}\label{sub:a4}
+\paragraph{(a) Terlihat.} Tabel~\ref{tab:p4} merangkum enam percobaan. Nilai ``Maks'' adalah nilai Maks PulseRate pada tabel \emph{Variables} \emph{run} itu (terakumulasi sejak unggahan dan Start), dan bentuk respons kami cocokkan secara visual dengan jenis respons pada Gambar 12 modul. Sumbu-x grafik tidak berlabel waktu, jadi waktu tunak tidak kami nyatakan dalam detik.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{|l|c|c|c|c|X|}
+\hline
+\textbf{$K_p / K_i / K_d$} & \textbf{Maks} & \textbf{Overshoot} & \textbf{Nilai akhir} & \textbf{PWM akhir} & \textbf{Jenis respons (menurut grafik)}\\\hline
+30,2 / 1,5 / 0,01 (awal) & 652,3 & 30,5\% & berosilasi & 0$\leftrightarrow$255 & Tidak stabil (osilasi terus-menerus, PWM jenuh)\\\hline
+1 / 0 / 0 & 557,08 & 11,4\% & 407,6 & 92 & \emph{Steady-state error} (18,5\% di bawah target) dengan transien \emph{underdamped}\\\hline
+0,2 / 0,8 / 0 & 535,89 & 7,2\% & 500,00 & 106 & \emph{Underdamped} ringan, menyatu ke target tanpa error tunak\\\hline
+8 / 1 / 0 & 655,3 & 31,1\% & berosilasi & 0$\leftrightarrow$255 & Tidak stabil (PWM jenuh)\\\hline
+25 / 2 / 0,3 & 649,93 & 30,0\% & berosilasi & 0$\leftrightarrow$255 & Tidak stabil (PWM jenuh)\\\hline
+2 / 1 / 0,02 & 591,4 & 18,3\% & berosilasi & 0--213 (baris terlihat) & Osilasi terbatas, tidak meluruh\\\hline
+\end{tabularx}
+\caption{Ringkasan Percobaan 4. Overshoot dihitung dari Maks relatif terhadap target 500; untuk kombinasi yang berosilasi, angka itu adalah puncak osilasi, bukan overshoot satu kali.}\label{tab:p4}
+\end{table}
+
+\paragraph{(b) Dihitung.} Pada 10 baris data 1/0/0 yang terlihat penuh (Gambar~\ref{fig:p4b2}), semua memenuhi $\text{PWM} = \text{int}(1 \times (500 - \text{PulseRate}))$ dan PulseRate rata-rata $408{,}1 \pm 1{,}1$, sehingga error tunak adalah $\approx 91{,}9$. Overshoot 1/0/0 adalah $(557{,}08 - 500)/500 = 11{,}4\%$ dan 0,2/0,8/0 adalah $(535{,}89 - 500)/500 = 7{,}2\%$. Pada 0,2/0,8/0, nilai akhir 500,00 dengan PWM 106; karena $K_p \cdot 0 = 0$ pada keadaan tunak, seluruh PWM 106 berasal dari suku integral, yang bernilai $106/0{,}8 = 132{,}5$ dan masih di bawah batas $\pm 150$ pada kode, sehingga batas \emph{anti-windup} tidak menghalangi hasil ini (keyakinan tinggi: hanya aritmetika). Pada 2/1/0,02, PWM berulang kali bernilai 55, yaitu nilai \texttt{PWM\_MIN\_RUN}, dan sesekali 0 saat PulseRate jauh di atas target (543,99 menghasilkan 0).
+
+\paragraph{(c) Dari kode dan teori.} Dengan $K_p = 1$ dan $K_i = 0$, tidak ada suku yang dapat menghapus selisih tunak; PWM 92 hanya cukup untuk 408 pulse/detik, sedangkan 500 memerlukan PWM sekitar 106, sehingga \emph{steady-state error} tidak dapat dihindari tanpa $K_i$. Suku integral pada 0,2/0,8/0 terus mengumpulkan error sampai error nol, itulah mengapa nilai akhir 500,00. Pada 8/1/0 dan 25/2/0,3, penguatan loop $K_p$ dikali gain motor ($\approx 6{,}6$ pulse/detik per satuan PWM, dari garis pada Subbab~\ref{sub:a3}) bernilai sekitar 53 dan 165. Dengan penundaan sampel 100 ms dan filter, penguatan sebesar itu membuat sistem berosilasi, dan PWM terpotong pada 0 dan 255 sehingga bentuknya mirip mode on-off (bandingkan Gambar~\ref{fig:p3onoff} dengan Gambar~\ref{fig:p4d}). Menaikkan $K_d$ menjadi 0,3 pada 25/2/0,3 tidak memperbaikinya (keyakinan sedang: $K_d$ tidak berguna bila keluaran jenuh dan sinyalnya berderau). Kombinasi 2/1/0,02 berada di antara dua perilaku: penguatan 13 dan osilasi terbatas yang tidak membesar. 0,2/0,8/0 terbaik karena menggabungkan penguatan proporsional kecil (tidak berosilasi) dengan integral cukup besar untuk menghapus error tunak. Kombinasi lain yang tidak kami coba tidak dapat kami nilai.
+
+%=====================================================================
+\section{Hasil Tugas Modul}
+Jawaban berikut kami susun dari sumber yang benar-benar kami baca (daftar pada akhir bagian ini), dan dari hasil percobaan kami sendiri. Bagian yang berasal dari pengetahuan umum dan tidak kami verifikasi ke sumber diberi tanda tersebut. Buku Ogata dan Welch--Bishop yang tercantum pada modul tidak kami buka.
+
+\begin{enumerate}[itemsep=6pt]
+  \item \textbf{Cara kerja quadcopter menyeimbangkan body-nya.}\\
+  Quadcopter tidak stabil sendiri, sehingga sikap (\emph{roll}, \emph{pitch}, \emph{yaw}) dikoreksi terus-menerus oleh kontrol \emph{closed-loop}. Dokumentasi PX4 menyebut arsitektur kontrolnya berupa kontrol \emph{cascaded} yang memadukan kontroler P dan PID, dengan estimasi keadaan dari EKF2 [A1]. Loop luar mengalikan selisih sudut (\emph{setpoint} dikurangi estimasi) dengan gain untuk menghasilkan setpoint laju sudut [A2]; loop dalam (\emph{rate controller}) berupa PID dengan batas integral untuk mencegah \emph{windup} [A3]. Keluaran dibatasi, dan jalur derivatif memakai \emph{low-pass filter} untuk meredam derau [A1]. Pada tulisan riset yang memakai arsitektur PX4, keluaran pengendali sikap berupa momen yang bersama gaya angkat menentukan putaran empat propeler [A4]. Mengenai \emph{mixer}, misalnya sisi yang miring ke bawah diberi putaran motor lebih besar sehingga gaya angkat menegakkan kembali \emph{body}: ini penjelasan umum kami dan bukan dari sumber di atas. Filtering sensor yang kami coba pada Percobaan 1 dan 2 adalah contoh kecil dari pemrosesan data IMU sebelum masuk ke loop kontrol.
+
+  \item \textbf{Cara kerja \emph{motion control} pada 3D printer sehingga cepat dan akurat.}\\
+  Gerak yang cepat dicapai dengan merencanakan profil kecepatan: sumber RepRap menyebut bahwa kecepatan tinggi pada motor stepper hanya mungkin lewat akselerasi, dan kebanyakan \emph{firmware} memakai akselerasi konstan [B1]. Perencana gerak juga melihat beberapa segmen ke depan (\emph{lookahead}) dan membatasi kecepatan di sambungan: bila segmen berikutnya hampir berbalik arah, hanya kecepatan sambungan yang kecil diizinkan [B2]. Pada Marlin, batas akselerasi dan jerk atau parameter \emph{junction deviation} dipakai untuk menahan kecepatan di tikungan sehingga posisi tetap sesuai jalur [B3]. Akurasi berasal dari perencanaan yang menghormati batas mesin, bukan dari umpan balik pada tiap sumbu; mengenai stepper dioperasikan \emph{open-loop} dengan referensi \emph{homing}, dan suhu \emph{hotend} diatur PID, itu pengetahuan umum kami yang tidak kami verifikasi ke sumber di atas. Keyakinan sedang: sumber [B3] adalah tulisan forum, bukan dokumentasi resmi.
+
+  \item \textbf{Apakah sistem kontrol secara luas diterapkan pada alat produksi industri?}\\
+  Ya. National Instruments menyebut PID sebagai algoritma kontrol yang paling umum di industri [C1], dan buku Åström dan Hägglund menyebut lebih dari 95\% loop kontrol pada kontrol proses bertipe PID, sebagian besar PI [C2]. Contoh variabel yang dikontrol meliputi suhu, tekanan, dan laju aliran [C1], serta sistem pemanas dan pendingin, level cairan, aliran, dan tekanan [C3]. PID juga digabung dengan logika dan mesin berurutan dalam sistem otomasi, dan strategi lanjut seperti MPC umumnya tersusun bertingkat dengan PID di tingkat bawah [C2]. Percobaan kami (kontrol laju motor) memakai bentuk yang sama pada skala kecil.
+
+  \item \textbf{Mengubah pulse encoder menjadi RPM.}\\
+  Langkah: (i) hitung laju pulse $f = \Delta n / \Delta t$ (pulse/detik) dari selisih hitungan dalam selang tetap; (ii) tentukan jumlah hitungan per putaran $\text{CPR}_{\text{efektif}}$ pada poros yang diukur; (iii) konversi
+  \[
+  \text{RPM} = \frac{f \times 60}{\text{CPR}_{\text{efektif}}}.
+  \]
+  Rumus ini sama dengan rumus kecepatan dari pulse per selang waktu yang diberikan pada bahan kuliah MSU [D1] (pulse $\div$ PPR $\times$ 60 $\div$ waktu sampel). $\text{CPR}_{\text{efektif}}$ bergantung pada cara dekode: PPR adalah siklus per kanal per putaran, dan dekode \emph{quadrature} penuh memberi CPR $= 4 \times$ PPR [D2]; mode X2 atau X4 menaikkan resolusi [D3]. Pada kode modul hanya tepi \texttt{RISING} Channel A yang dihitung, sehingga faktornya 1. Bila encoder berada pada poros motor dan yang diinginkan RPM poros keluaran gearbox, hasilnya dibagi rasio gearbox [D4]. Contoh hipotetis (bukan spesifikasi motor praktikum): bila $\text{CPR}_{\text{efektif}} = 100$ dan $f = 500$ pulse/detik, maka RPM $= 500 \times 60 / 100 = 300$. PPR dan rasio gearbox motor kami tidak diketahui, sehingga target 500 pulse/detik pada percobaan tidak dapat kami ubah menjadi RPM.
+
+  \item \textbf{Langkah-langkah tuning PID.}\\
+  \emph{Cara manual} (yang kami lakukan pada Percobaan 4): (1) pastikan batas aman, \emph{anti-windup} (batas integral) dan kompensasi \emph{deadzone} sudah ada; (2) set $K_i = K_d = 0$ dan naikkan $K_p$ sampai respons cukup cepat tetapi belum berosilasi terus; (3) tambahkan $K_i$ untuk menghapus error tunak, dengan memperhatikan overshoot (pada kami 0,2/0,8/0 menghapus error tunak yang masih 18,5\% pada $K_p = 1$); (4) tambahkan $K_d$ bila perlu meredam overshoot, namun suku derivatif sangat peka terhadap derau pada proses sehingga praktiknya dipakai kecil [C4]; (5) ubah satu parameter tiap percobaan dan catat hasil. Langkah ini adalah pengalaman kami dan pengetahuan umum, bukan dari satu sumber.\\
+  \emph{Cara Ziegler--Nichols} (metode osilasi): dengan $K_i = K_d = 0$, naikkan $K_p$ dari nol sampai keluaran berosilasi stabil dan konsisten; nilai itu adalah \emph{ultimate gain} $K_u$, dan periode osilasinya $T_u$ [E1][E2]. Untuk PID klasik, $K_p = 0{,}6K_u$, $K_i = 1{,}2K_u/T_u$, dan $K_d = 0{,}075K_uT_u$ [E3]. Metode ini menghasilkan respons dengan peluruhan seperempat gelombang, agresif, dan overshoot yang cukup besar [E1]; hasilnya lazim dipakai sebagai titik awal lalu disetel halus. Kami tidak menerapkan Ziegler--Nichols pada percobaan kami.
+
+  \item \textbf{Adakah metode kontrol yang lebih bagus dari PID?}\\
+  Tidak ada yang selalu lebih baik. PID memadai bila dinamika proses ringan dan tuntutan kinerja sedang [C5]. Keterbatasan PID baku adalah tidak menangani batasan (\emph{constraint}) pada aktuator atau keadaan secara bawaan; bila aktuator jenuh, suku integral dapat menumpuk (\emph{windup}) [F1]. \emph{Model predictive control} (MPC) memakai model proses untuk memprediksi keluaran dan menyelesaikan masalah optimasi berkendala pada horizon berjalan, serta menangani sistem multivariabel dan batasan secara eksplisit [F1][F2][F3]. Harganya adalah kebutuhan model dan komputasi yang lebih berat [F4]. Pilihan lain dari pengetahuan umum kami (tidak diverifikasi pada sumber di atas): \emph{feedforward} ditambah PID, \emph{cascade} (seperti pada quadcopter), LQR/LQG, kontrol adaptif, dan \emph{sliding mode}. Pada sistem motor kami, PID dengan 0,2/0,8/0 sudah menghilangkan error tunak, sehingga metode yang lebih rumit tidak diperlukan; tetapi kami tidak membandingkannya.
+\end{enumerate}
+
+\paragraph{Sumber.} Semua tautan dibuka pada 5 Desember 2026 melalui pencarian web. Kami hanya membaca potongan halaman yang ditampilkan oleh hasil pencarian untuk beberapa sumber, bukan seluruh dokumen. Tingkat keandalan: [A1]--[A3], [E2], [E3], [F1]--[F3] dokumentasi atau materi dari lembaga dan vendor; [A4] tulisan riset (arXiv, belum tentu telah ditelaah sejawat); [B1] wiki komunitas; [B2] dokumentasi proyek Klipper; [B3] tulisan forum; [D3] materi pengajaran vendor; [D2] basis pengetahuan toko vendor; [D4] forum.
+\def\UrlBreaks{\do\/\do\-\do\.\do\:\do\=\do\?\do\&\do\_}\Urlmuskip=0mu plus 1mu\relax
+\begin{itemize}[itemsep=1pt,leftmargin=2.8em]\footnotesize
+  \item[{[A1]}] PX4 Autopilot, \emph{Controller Diagrams} (docs main). \url{https://docs.px4.io/main/en/flight_stack/controller_diagrams.html}
+  \item[{[A2]}] PX4 Autopilot, \emph{Controller Diagrams} (v1.17), bagian pengendali sikap. \url{https://docs.px4.io/v1.17/en/flight_stack/controller_diagrams}
+  \item[{[A3]}] PX4 Autopilot, \emph{Controller Diagrams} (v1.13), bagian \emph{Angular Rate Controller}. \url{https://docs.px4.io/v1.13/en/flight_stack/controller_diagrams.html}
+  \item[{[A4]}] \emph{An Adaptive PID Autotuner for Multicopters with Experimental Results}, arXiv 2109.12797. \url{https://arxiv.org/pdf/2109.12797}
+  \item[{[B1]}] RepRap Wiki, \emph{Firmware/Linear Acceleration}. \url{https://reprap.org/wiki/Firmware/Linear_Acceleration}
+  \item[{[B2]}] Klipper, \emph{Kinematics}. \url{https://www.klipper3d.org/Kinematics.html}
+  \item[{[B3]}] Pesan pada forum OpenPnP, ``Why does async gcode driver with advanced motion planner support movement reinterpolation?''. \url{https://groups.google.com/g/openpnp/c/mo7j88wunnM}
+  \item[{[C1]}] National Instruments, \emph{The PID Controller \& Theory Explained}. \url{https://www.ni.com/en/shop/labview/pid-theory-explained.html}
+  \item[{[C2]}] K. J. Åström dan T. Hägglund, \emph{PID Controllers}, 2nd Edition, bab 1 (kutipan pada GlobalSpec). \url{https://www.globalspec.com/reference/13544/179909/chapter-1-introduction}
+  \item[{[C3]}] National Instruments, dokumen DOC-39391. \url{https://decibel.ni.com/content/docs/DOC-39391}
+  \item[{[C4]}] National Instruments, \emph{The PID Controller \& Theory Explained} (versi it-it), bagian \emph{PID Theory}. \url{https://www.ni.com/it-it/shop/labview/pid-theory-explained.html}
+  \item[{[C5]}] Åström dan Hägglund, \emph{PID Controllers}, 2nd Edition, kata pengantar (kutipan pada GlobalSpec). \url{https://www.globalspec.com/reference/13543/179909/preface}
+  \item[{[D1]}] Michigan State University ME 451, \emph{Velocity and Acceleration Calculations}. \url{https://www.egr.msu.edu/classes/me451/me451_labs/robot/Programming/Velocity\%20and\%20Acceleration\%20Calculations.pdf}
+  \item[{[D2]}] Industrial Monitor Direct, \emph{Calculating Encoder PPR for Motor RPM Control with Gearboxes}. \url{https://industrialmonitordirect.com/blogs/knowledgebase/calculating-encoder-ppr-for-motor-rpm-control-with-gearboxes}
+  \item[{[D3]}] Motion Control Tips, \emph{How are encoders used for speed measurement?}. \url{https://www.motioncontroltips.com/how-are-encoders-used-for-speed-measurement/}
+  \item[{[D4]}] Forum Siemens Industry Support, pertanyaan rumus RPM dari pulse per detik. \url{https://support.industry.siemens.com/forum/WW/en/post/656716}
+  \item[{[E1]}] Wikipedia, \emph{Ziegler--Nichols method}. \url{https://en.wikipedia.org/wiki/Ziegler%E2%80%93Nichols_method}
+  \item[{[E2]}] Michigan Technological University, \emph{Ziegler-Nichols Method}. \url{https://pages.mtu.edu/~tbco/cm416/zn.html}
+  \item[{[E3]}] University of Michigan ENG 100, \emph{Ziegler--Nichols Tuning (Closed-Loop / Ultimate Gain Method)}. \url{https://eng100.eecs.umich.edu/lec5/ZieglerNichols.html}
+  \item[{[F1]}] MathWorks, \emph{Improve PID Design to Handle Plant Constraints}. \url{https://www.mathworks.com/help/slcontrol/ug/improve-pid-to-handle-plant-constraints.html}
+  \item[{[F2]}] MathWorks, \emph{What Is Model Predictive Control?}. \url{https://www.mathworks.com/help/mpc/gs/what-is-mpc.html}
+  \item[{[F3]}] MathWorks, \emph{Why Use MPC? Understanding Model Predictive Control, Part 1}. \url{https://es.mathworks.com/videos/understanding-model-predictive-control-part-1-why-use-mpc--1526484715269.html}
+  \item[{[F4]}] S. Keshav, \emph{Model Predictive Control} (catatan, University of Cambridge). \url{https://svr-sk818-web.cl.cam.ac.uk/keshav/wiki/images/e/e4/Model_Predictive_Control.pdf}
+\end{itemize}
+
+%=====================================================================
+\section{Kesimpulan}
+\begin{enumerate}[itemsep=3pt]
+  \item \textbf{Filter alpha.} Pada Percobaan 1, makin besar $\alpha$ makin halus sinyal dan makin lemah responsnya terhadap guncangan: rasio rentang Alpha terhadap Mentah adalah 0,70 untuk $\alpha = 0{,}3$ dan 0,30 untuk $\alpha = 0{,}7$, sesuai dengan $1-\alpha$ pada teori. Hasil $\alpha = 0{,}7$ hanya dari foto layar, dan kelambatan tidak diukur dalam satuan waktu.
+  \item \textbf{Filter Kalman.} Pada Percobaan 2, Kalman satu dimensi dengan Q dan R tetap bekerja seperti filter alpha berbobot tetap: $K_\infty = 0{,}132$ untuk Q=0,001/R=0,05 dan $0{,}270$ untuk Q=0,1/R=1,0, cocok dengan rasio rentang 0,12 dan 0,28. Nilai awal Q dan R tidak terlihat pada kode; kami menyimpulkannya dari modul dan dari angka.
+  \item \textbf{On-off lawan Proportional.} Pada Percobaan 3, on-off berosilasi antara sekitar 390 dan 690 pulse/detik dengan PWM 0 atau 255, sedangkan Proportional ($K_p = 1{,}5$) tenang tetapi berhenti di 435,8 pulse/detik (error 12,8\%). Nama berkas grafik tertukar dan kami meluruskannya berdasarkan isi data.
+  \item \textbf{PID dan tuning.} Pada Percobaan 4, kombinasi 0,2/0,8/0 menghasilkan overshoot 7,2\%, nilai akhir 500,00, dan tanpa error tunak. 1/0/0 menyisakan error 18,5\%. 8/1/0 dan 25/2/0,3 berosilasi dengan PWM jenuh, dan 2/1/0,02 berosilasi terbatas. Klasifikasi respons kami buat dari grafik.
+  \item \textbf{Tugas Modul.} Keenam jawaban disusun dari sumber yang kami baca; sumber untuk jawaban nomor 2 paling lemah (wiki dan forum), dan beberapa butir diberi tanda sebagai pengetahuan umum yang tidak kami verifikasi.
+  \item \textbf{Kendala.} Angka mentah Serial Plotter $\alpha = 0{,}7$ tidak terdokumentasi; Q dan R awal serta baris \texttt{useProportional = false} tidak terlihat pada tangkapan layar; unggahan sempat gagal karena port tidak terdeteksi (Tabel~\ref{tab:bukti}).
+\end{enumerate}
+
+%=====================================================================
+\section{Lampiran}
+\subsection{Dokumentasi saat praktikum}
+\fotosatu{0.7}{m5_dokum.jpg}{Foto kelompok setelah praktikum.}{fig:dokum}
+\fotosatu{0.8}{m5_ext.png}{Halaman ekstensi \emph{Serial Plotter} pada VS Code yang kami pakai untuk menggambar kurva.}{fig:ext}
+
+\subsection{Waktu pengambilan foto}
+Tabel~\ref{tab:waktu} memuat waktu foto dari ponsel (data EXIF, WIB, 5 Desember 2026).
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{0.8\linewidth}{|l|c|}
+\hline
+\textbf{Foto} & \textbf{Waktu (WIB)}\\\hline
+P1: rangkaian MPU6500 & 18.09.24\\\hline
+P1: sensor digoyang & 18.12.41\\\hline
+P1: layar, $\alpha = 0{,}7$ & 18.13.18\\\hline
+P1: layar, $\alpha = 0{,}3$ & 18.18.07\\\hline
+P1: layar, $\alpha = 0{,}9$ & 18.25.40\\\hline
+P2: rangkaian & 18.28.30\\\hline
+P2: sensor digoyang & 18.30.36\\\hline
+P3: rangkaian & 18.52.50\\\hline
+P4: rangkaian & 19.06.16\\\hline
+\end{tabularx}
+\caption{Waktu pengambilan foto.}\label{tab:waktu}
+\end{table}
+
+\subsection{Tangkapan layar \emph{build} dan \emph{upload} Percobaan 4}
+Setiap kombinasi memiliki tangkapan layar kode (\emph{build}) dan \emph{upload}. Nama berkas ``2 1 0.2'' berisi kode \texttt{Kd = 0.02}.
+
+\fotodua{m5_p4_b0208.png}{m5_p4_u0208.png}{Percobaan 4, 0,2/0,8/0: \emph{build} (kiri, 30,31 s) dan \emph{upload} (kanan).}{fig:p4b0208}{}
+\fotodua{m5_p4_b810.png}{m5_p4_u810.png}{Percobaan 4, 8/1/0: \emph{build} (kiri, 23,04 s) dan \emph{upload} (kanan).}{fig:p4b810}{}
+\fotodua{m5_p4_b25.png}{m5_p4_u25.png}{Percobaan 4, 25/2/0,3: \emph{build} (kiri, 25,51 s) dan \emph{upload} (kanan).}{fig:p4b25}{}
+\fotodua{m5_p4_b21.png}{m5_p4_u21.png}{Percobaan 4, 2/1/0,02: \emph{build} (kiri, 13,81 s) dan \emph{upload} (kanan).}{fig:p4b21}{}
+\fotosatu{0.7}{m5_p4_build.png}{Percobaan 4, \emph{build} dengan nilai awal modul (9,94 s, Flash 275741 byte); nilai $K_p, K_i, K_d$ tidak terlihat pada tangkapan layar ini.}{fig:p4build0}
